@@ -1,0 +1,85 @@
+package com.ledger.dto;
+
+import com.ledger.entity.PaymentType;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public class PaymentDTO {
+    private Long id;
+    private Long personId;
+    private String personName;
+    private PaymentType type;
+    private BigDecimal amount;
+    private String fileName;
+    private LocalDateTime transactionDate;
+    private BigDecimal balanceAfter;
+    
+    public PaymentDTO() {
+    }
+    
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+    
+    public void setId(Long id) {
+        this.id = id;
+    }
+    
+    public Long getPersonId() {
+        return personId;
+    }
+    
+    public void setPersonId(Long personId) {
+        this.personId = personId;
+    }
+    
+    public String getPersonName() {
+        return personName;
+    }
+    
+    public void setPersonName(String personName) {
+        this.personName = personName;
+    }
+    
+    public PaymentType getType() {
+        return type;
+    }
+    
+    public void setType(PaymentType type) {
+        this.type = type;
+    }
+    
+    public BigDecimal getAmount() {
+        return amount;
+    }
+    
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
+    
+    public String getFileName() {
+        return fileName;
+    }
+    
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+    
+    public LocalDateTime getTransactionDate() {
+        return transactionDate;
+    }
+    
+    public void setTransactionDate(LocalDateTime transactionDate) {
+        this.transactionDate = transactionDate;
+    }
+    
+    public BigDecimal getBalanceAfter() {
+        return balanceAfter;
+    }
+    
+    public void setBalanceAfter(BigDecimal balanceAfter) {
+        this.balanceAfter = balanceAfter;
+    }
+}
+

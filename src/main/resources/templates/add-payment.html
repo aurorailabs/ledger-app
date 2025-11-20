@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ledger App - Add Payment</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebarToggle" title="Hide menu">&gt;</button>
+            <div class="sidebar-header">
+                <h2>Ledger App</h2>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/">Home</a></li>
+                <li><a href="/add-person">Add Person</a></li>
+                <li><a href="/add-payment" class="active">Add Payment</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <h1>Add Payment</h1>
+            </div>
+
+            <div id="alertContainer"></div>
+
+            <div class="form-container">
+                <form id="paymentForm" onsubmit="submitPaymentForm(event)">
+                    <div class="form-group">
+                        <label for="personId">Person *</label>
+                        <select id="personId" name="personId" required>
+                            <option value="">Select Person</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="paymentType">Type *</label>
+                        <select id="paymentType" name="paymentType" required>
+                            <option value="">Select Type</option>
+                            <option value="DEBIT">Debit</option>
+                            <option value="CREDIT">Credit</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="amount">Amount *</label>
+                        <input type="number" id="amount" name="amount" step="0.01" min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="file">Receipt File</label>
+                        <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Add Payment</button>
+                        <a href="/" class="btn-cancel">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script th:src="@{/js/app.js}"></script>
+</body>
+</html>
+

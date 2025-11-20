@@ -1,0 +1,128 @@
+package com.ledger.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "payments")
+public class Payment {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "person_id", nullable = false)
+    private Person person;
+    
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private PaymentType type;
+    
+    @Column(nullable = false, precision = 19, scale = 2)
+    private BigDecimal amount;
+    
+    @Column(name = "file_name")
+    private String fileName;
+    
+    @Column(name = "file_path")
+    private String filePath;
+    
+    @Column(name = "file_content_type")
+    private String fileContentType;
+    
+    @Column(nullable = false)
+    private LocalDateTime transactionDate;
+    
+    @Column(name = "balance_after", precision = 19, scale = 2)
+    private BigDecimal balanceAfter;
+    
+    public Payment() {
+        this.transactionDate = LocalDateTime.now();
+    }
+    
+    public Payment(Person person, PaymentType type, BigDecimal amount, String fileName, String filePath, String fileContentType) {
+        this.person = person;
+        this.type = type;
+        this.amount = amount;
+        this.fileName = fileName;
+        this.filePath = filePath;
+        this.fileContentType = fileContentType;
+        this.transactionDate = LocalDateTime.now();
+    }
+    
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+    
+    public void setId(Long id) {
+        this.id = id;
+    }
+    
+    public Person getPerson() {
+        return person;
+    }
+    
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+    
+    public PaymentType getType() {
+        return type;
+    }
+    
+    public void setType(PaymentType type) {
+        this.type = type;
+    }
+    
+    public BigDecimal getAmount() {
+        return amount;
+    }
+    
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
+    
+    public String getFileName() {
+        return fileName;
+    }
+    
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+    
+    public String getFilePath() {
+        return filePath;
+    }
+    
+    public void setFilePath(String filePath) {
+        this.filePath = filePath;
+    }
+    
+    public String getFileContentType() {
+        return fileContentType;
+    }
+    
+    public void setFileContentType(String fileContentType) {
+        this.fileContentType = fileContentType;
+    }
+    
+    public LocalDateTime getTransactionDate() {
+        return transactionDate;
+    }
+    
+    public void setTransactionDate(LocalDateTime transactionDate) {
+        this.transactionDate = transactionDate;
+    }
+    
+    public BigDecimal getBalanceAfter() {
+        return balanceAfter;
+    }
+    
+    public void setBalanceAfter(BigDecimal balanceAfter) {
+        this.balanceAfter = balanceAfter;
+    }
+}
+

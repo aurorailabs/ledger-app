@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ledger App - Add Person</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebarToggle" title="Hide menu">&gt;</button>
+            <div class="sidebar-header">
+                <h2>Ledger App</h2>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/">Home</a></li>
+                <li><a href="/add-person" class="active">Add Person</a></li>
+                <li><a href="/add-payment">Add Payment</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <h1>Add Person</h1>
+            </div>
+
+            <div id="alertContainer"></div>
+
+            <div class="form-container">
+                <form id="personForm" onsubmit="submitPersonForm(event)">
+                    <div class="form-group">
+                        <label for="name">Name *</label>
+                        <input type="text" id="name" name="name" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="type">Type *</label>
+                        <select id="type" name="type" required>
+                            <option value="">Select Type</option>
+                            <option value="FRIEND">Friend</option>
+                            <option value="COLLEAGUE">Colleague</option>
+                            <option value="RELATIVE">Relative</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="houseNumber">House Number</label>
+                        <input type="text" id="houseNumber" name="houseNumber">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="street">Street *</label>
+                        <input type="text" id="street" name="street" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="nearbyLocation">Near by Location</label>
+                        <input type="text" id="nearbyLocation" name="nearbyLocation">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="mandal">Mandal</label>
+                        <input type="text" id="mandal" name="mandal">
+                    </div>
+
+                   
+
+                    <div class="form-group">
+                        <label for="state">State *</label>
+                        <select id="state" name="state" required>
+                            <option value="">Select State</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="district">District *</label>
+                        <select id="district" name="district" required>
+                            <option value="">Select District</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="pinCode">Pin Code</label>
+                        <input type="text" id="pinCode" name="pinCode" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="country">Country *</label>
+                        <input type="text" id="country" name="country" value="India" required>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Add Person</button>
+                        <a href="/" class="btn-cancel">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script th:src="@{/js/app.js}"></script>
+</body>
+</html>
+
