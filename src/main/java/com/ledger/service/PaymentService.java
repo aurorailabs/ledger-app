@@ -38,7 +38,11 @@ public class PaymentService {
     private String uploadDir;
     
     public PaymentDTO createPayment(Long personId, PaymentType type, BigDecimal amount, 
-                                    MultipartFile file) throws IOException {
+                                    MultipartFile file, String itemType, MultipartFile itemImage) throws IOException {
+        System.out.println("=== Payment Service Debug ===");
+        System.out.println("Service received itemType: '" + itemType + "'");
+        System.out.println("Service received itemImage: " + (itemImage != null ? itemImage.getOriginalFilename() : "null"));
+        
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
         
@@ -65,8 +69,47 @@ public class PaymentService {
             Files.copy(file.getInputStream(), Paths.get(filePath));
         }
         
+        // Save item image
+        String itemImageName = null;
+        String itemImagePath = null;
+        String itemImageContentType = null;
+        
+        if (itemImage != null && !itemImage.isEmpty()) {
+            itemImageName = itemImage.getOriginalFilename();
+            itemImageContentType = itemImage.getContentType();
+            
+            // Create upload directory if it doesn't exist
+            Path uploadPath = Paths.get(uploadDir);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+            
+            // Generate unique filename for item image
+            String uniqueItemImageName = UUID.randomUUID().toString() + "_" + itemImageName;
+            itemImagePath = uploadPath.resolve(uniqueItemImageName).toString();
+            
+            // Save item image
+            Files.copy(itemImage.getInputStream(), Paths.get(itemImagePath));
+        }
+        
         // Create payment
         Payment payment = new Payment(person, type, amount, fileName, filePath, fileContentType);
+        
+        // Set itemType (required field, so it should always have a value)
+        if (itemType == null || itemType.trim().isEmpty()) {
+            throw new RuntimeException("Item Type is required but was null or empty");
+        }
+        payment.setItemType(itemType.trim());
+        System.out.println("✓ Setting itemType to: '" + itemType.trim() + "'");
+        
+        // Set item image fields - these will be null if no image was uploaded
+        payment.setItemImageName(itemImageName);
+        payment.setItemImagePath(itemImagePath);
+        payment.setItemImageContentType(itemImageContentType);
+        
+        System.out.println("✓ Setting itemImageName: " + (itemImageName != null ? "'" + itemImageName + "'" : "null"));
+        System.out.println("✓ Setting itemImagePath: " + (itemImagePath != null ? "'" + itemImagePath + "'" : "null"));
+        System.out.println("✓ Setting itemImageContentType: " + (itemImageContentType != null ? "'" + itemImageContentType + "'" : "null"));
         
         // Calculate balance after this transaction
         BigDecimal currentBalance = paymentRepository.calculateTotalBalance(person);
@@ -75,7 +118,19 @@ public class PaymentService {
             : currentBalance.subtract(amount);
         payment.setBalanceAfter(newBalance);
         
+        // Debug: Log what will be saved
+        System.out.println("=== Before Saving Payment ===");
+        System.out.println("Payment itemType: " + (payment.getItemType() != null ? "'" + payment.getItemType() + "'" : "null"));
+        System.out.println("Payment itemImageName: " + (payment.getItemImageName() != null ? "'" + payment.getItemImageName() + "'" : "null"));
+        System.out.println("Payment itemImagePath: " + (payment.getItemImagePath() != null ? "'" + payment.getItemImagePath() + "'" : "null"));
+        
         Payment savedPayment = paymentRepository.save(payment);
+        
+        // Debug: Log what was saved
+        System.out.println("=== After Saving Payment ===");
+        System.out.println("Saved Payment ID: " + savedPayment.getId());
+        System.out.println("Saved Payment itemType: " + (savedPayment.getItemType() != null ? "'" + savedPayment.getItemType() + "'" : "null"));
+        System.out.println("Saved Payment itemImageName: " + (savedPayment.getItemImageName() != null ? "'" + savedPayment.getItemImageName() + "'" : "null"));
         
         return convertToDTO(savedPayment);
     }
@@ -117,6 +172,18 @@ public class PaymentService {
         }
         
         return convertToDTO(payments.get(0));
+    }
+    
+    public byte[] getItemImage(Long paymentId) throws IOException {
+        Payment payment = paymentRepository.findById(paymentId)
+            .orElseThrow(() -> new RuntimeException("Payment not found with id: " + paymentId));
+        
+        if (payment.getItemImagePath() == null) {
+            throw new RuntimeException("Item image not found for payment: " + paymentId);
+        }
+        
+        Path imagePath = Paths.get(payment.getItemImagePath());
+        return Files.readAllBytes(imagePath);
     }
     
     public PaymentSummaryDTO getPaymentSummary(Long personId) {
@@ -167,6 +234,8 @@ public class PaymentService {
         dto.setFileName(payment.getFileName());
         dto.setTransactionDate(payment.getTransactionDate());
         dto.setBalanceAfter(payment.getBalanceAfter());
+        dto.setItemType(payment.getItemType());
+        dto.setItemImageName(payment.getItemImageName());
         return dto;
     }
 }

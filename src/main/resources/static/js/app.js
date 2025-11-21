@@ -330,15 +330,57 @@ async function submitPersonForm(event) {
 async function submitPaymentForm(event) {
     event.preventDefault();
     
+    // Validate required fields before creating FormData
+    const itemTypeSelect = document.getElementById('itemType');
+    if (!itemTypeSelect) {
+        showAlert('Item Type field not found. Please refresh the page.', 'error');
+        return false;
+    }
+    
+    const itemTypeValue = itemTypeSelect.value ? itemTypeSelect.value.trim() : '';
+    if (itemTypeValue === '') {
+        showAlert('Please select an Item Type', 'error');
+        itemTypeSelect.focus();
+        return false;
+    }
+    
     const formData = new FormData();
     formData.append('personId', document.getElementById('personId').value);
     formData.append('type', document.getElementById('paymentType').value);
     formData.append('amount', document.getElementById('amount').value);
     
+    // Always append itemType (required field, validated above to ensure it's not empty)
+    formData.append('itemType', itemTypeValue);
+    console.log('=== Frontend Debug ===');
+    console.log('✓ Item Type selected: "' + itemTypeValue + '"');
+    console.log('✓ FormData itemType appended: "' + itemTypeValue + '"');
+    
+    // Append itemImage if selected
+    const itemImageInput = document.getElementById('itemImage');
+    console.log('Item Image input element:', itemImageInput);
+    if (itemImageInput && itemImageInput.files && itemImageInput.files.length > 0) {
+        console.log('Item Image file selected:', itemImageInput.files[0].name);
+        console.log('Item Image file size:', itemImageInput.files[0].size);
+        formData.append('itemImage', itemImageInput.files[0]);
+    } else {
+        console.log('No item image selected or file input not found');
+    }
+    
     const fileInput = document.getElementById('file');
     if (fileInput.files.length > 0) {
         formData.append('file', fileInput.files[0]);
     }
+    
+    // Debug: Log all form data keys
+    console.log('=== FormData Summary ===');
+    for (let pair of formData.entries()) {
+        if (pair[1] instanceof File) {
+            console.log('  ' + pair[0] + ': [File] ' + pair[1].name + ' (' + pair[1].size + ' bytes, type: ' + pair[1].type + ')');
+        } else {
+            console.log('  ' + pair[0] + ': "' + pair[1] + '" (length: ' + pair[1].length + ')');
+        }
+    }
+    console.log('=== End FormData Summary ===');
     
     try {
         const response = await fetch('/api/payments', {

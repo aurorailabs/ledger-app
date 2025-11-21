@@ -65,10 +65,14 @@ async function loadPaymentSummary() {
         // Render payments table
         if (data.payments && data.payments.length > 0) {
             if (table) table.style.display = 'table';
+            // Debug: log first payment to check structure
+            if (data.payments.length > 0) {
+                console.log('Sample payment data:', data.payments[0]);
+            }
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -89,6 +93,17 @@ function renderPaymentsTable(payments) {
         const paymentDate = payment.transactionDate ? formatDate(payment.transactionDate) : 'N/A';
         const paymentType = payment.type || 'N/A';
         const amount = payment.amount ? formatCurrency(payment.amount) : '₹0.00';
+        // Handle itemType - check both itemType and item_type for compatibility
+        let itemType = payment.itemType || payment.item_type;
+        if (!itemType || itemType.trim() === '') {
+            itemType = 'N/A';
+        }
+        // Handle itemImageName - check both itemImageName and item_image_name for compatibility
+        const itemImageName = payment.itemImageName || payment.item_image_name;
+        let itemImage = 'N/A';
+        if (itemImageName && itemImageName.trim() !== '') {
+            itemImage = `<img src="/api/payments/${payment.id}/item-image" alt="${itemType}" style="max-width: 100px; max-height: 100px; cursor: pointer; border: 1px solid #ddd; border-radius: 4px;" onclick="window.open(this.src, '_blank')" onerror="this.onerror=null; this.parentElement.innerHTML='N/A';">`;
+        }
         const uploadedFile = payment.fileName ? 
             `<a href="#" class="file-link" onclick="downloadPaymentFile(${payment.id})">${payment.fileName}</a>` : 
             'N/A';
@@ -99,6 +114,8 @@ function renderPaymentsTable(payments) {
                 <td>${paymentDate}</td>
                 <td>${paymentType}</td>
                 <td>${amount}</td>
+                <td>${itemType}</td>
+                <td>${itemImage}</td>
                 <td>${uploadedFile}</td>
             </tr>
         `;

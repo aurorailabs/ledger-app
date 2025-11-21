@@ -13,6 +13,8 @@ public class PaymentDTO {
     private String fileName;
     private LocalDateTime transactionDate;
     private BigDecimal balanceAfter;
+    private String itemType;
+    private String itemImageName;
     
     public PaymentDTO() {
     }
@@ -80,6 +82,22 @@ public class PaymentDTO {
     
     public void setBalanceAfter(BigDecimal balanceAfter) {
         this.balanceAfter = balanceAfter;
+    }
+    
+    public String getItemType() {
+        return itemType;
+    }
+    
+    public void setItemType(String itemType) {
+        this.itemType = itemType;
+    }
+    
+    public String getItemImageName() {
+        return itemImageName;
+    }
+    
+    public void setItemImageName(String itemImageName) {
+        this.itemImageName = itemImageName;
     }
 }
 

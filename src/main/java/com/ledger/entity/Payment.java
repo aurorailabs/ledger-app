@@ -38,6 +38,18 @@ public class Payment {
     @Column(name = "balance_after", precision = 19, scale = 2)
     private BigDecimal balanceAfter;
     
+    @Column(name = "item_type")
+    private String itemType;
+    
+    @Column(name = "item_image_name")
+    private String itemImageName;
+    
+    @Column(name = "item_image_path")
+    private String itemImagePath;
+    
+    @Column(name = "item_image_content_type")
+    private String itemImageContentType;
+    
     public Payment() {
         this.transactionDate = LocalDateTime.now();
     }
@@ -123,6 +135,38 @@ public class Payment {
     
     public void setBalanceAfter(BigDecimal balanceAfter) {
         this.balanceAfter = balanceAfter;
+    }
+    
+    public String getItemType() {
+        return itemType;
+    }
+    
+    public void setItemType(String itemType) {
+        this.itemType = itemType;
+    }
+    
+    public String getItemImageName() {
+        return itemImageName;
+    }
+    
+    public void setItemImageName(String itemImageName) {
+        this.itemImageName = itemImageName;
+    }
+    
+    public String getItemImagePath() {
+        return itemImagePath;
+    }
+    
+    public void setItemImagePath(String itemImagePath) {
+        this.itemImagePath = itemImagePath;
+    }
+    
+    public String getItemImageContentType() {
+        return itemImageContentType;
+    }
+    
+    public void setItemImageContentType(String itemImageContentType) {
+        this.itemImageContentType = itemImageContentType;
     }
 }
 
