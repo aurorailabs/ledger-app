@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download History - Ledger App</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebarToggle" title="Hide menu">&gt;</button>
+            <ul class="sidebar-menu">
+                <li><a href="/">Home</a></li>
+                <li><a href="/add-person">Add Person</a></li>
+                <li><a href="/add-payment">Add Payment</a></li>
+                <li><a href="/download-history" class="active">Download History</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <h1>Download History</h1>
+            </div>
+
+            <div id="alertContainer"></div>
+
+            <!-- Search Form -->
+            <div class="form-container">
+                <form id="historyForm" onsubmit="getHistory(event)">
+                    <div class="form-group">
+                        <label for="personNameSearch">Person Name *</label>
+                        <div class="search-box-wrapper">
+                            <input type="text" 
+                                   id="personNameSearch" 
+                                   class="search-input" 
+                                   placeholder="Search person by name..." 
+                                   autocomplete="off"
+                                   required>
+                            <div id="personSuggestions" class="search-suggestions"></div>
+                        </div>
+                        <input type="hidden" id="selectedPersonId" name="personId">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="fromDate">From Date *</label>
+                            <input type="date" id="fromDate" name="fromDate" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="toDate">To Date *</label>
+                            <input type="date" id="toDate" name="toDate" required>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Get</button>
+                        <button type="button" class="btn-cancel" onclick="clearForm()">Clear</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" style="display: none;">
+                <!-- Summary Cards -->
+                <div class="summary-cards" id="summaryCards">
+                    <div class="summary-card">
+                        <h3>Total Credits</h3>
+                        <p class="summary-value" id="totalCredits">₹0.00</p>
+                        <p class="summary-count" id="creditCount">0 transactions</p>
+                    </div>
+                    <div class="summary-card">
+                        <h3>Total Debits</h3>
+                        <p class="summary-value" id="totalDebits">₹0.00</p>
+                        <p class="summary-count" id="debitCount">0 transactions</p>
+                    </div>
+                    <div class="summary-card highlight">
+                        <h3>Balance</h3>
+                        <p class="summary-value" id="balance">₹0.00</p>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div id="loading" class="loading" style="display: none;">
+                        <div class="spinner"></div>
+                        <p>Loading...</p>
+                    </div>
+
+                    <table id="paymentsTable" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Date & Time</th>
+                                <th>Payment Type</th>
+                                <th>Amount</th>
+                                <th>Item Type</th>
+                                <th>Item Image</th>
+                                <th>Uploaded File</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentsTableBody">
+                            <!-- Data will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="download-section" style="text-align: center; margin-top: 20px;">
+                    <button id="downloadBtn" class="btn-submit" onclick="downloadPDF()">Download PDF Report</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script th:src="@{/js/app.js}"></script>
+    <script th:src="@{/js/download-history.js}"></script>
+    <script>
+        // Make selectPersonForHistory globally accessible (same pattern as home page selectSuggestion)
+        // This ensures onclick handlers in dynamically generated HTML can access it
+        window.selectPersonForHistory = function(personId, personName) {
+            console.log('selectPersonForHistory called with:', personId, personName);
+            const searchInput = document.getElementById('personNameSearch');
+            const suggestionsDiv = document.getElementById('personSuggestions');
+            const personIdInput = document.getElementById('selectedPersonId');
+            
+            if (searchInput) {
+                searchInput.value = personName;
+            }
+            if (personIdInput) {
+                personIdInput.value = personId;
+            }
+            if (suggestionsDiv) {
+                suggestionsDiv.style.display = 'none';
+            }
+            
+            // Also update the global variable if it exists
+            if (typeof currentPersonId !== 'undefined') {
+                window.currentPersonId = personId;
+            }
+        };
+    </script>
+</body>
+</html>
+

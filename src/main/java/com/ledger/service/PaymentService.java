@@ -13,14 +13,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -186,6 +192,53 @@ public class PaymentService {
         return Files.readAllBytes(imagePath);
     }
     
+    public Map<String, Object> getPaymentHistoryByDateRange(Long personId, LocalDate fromDate, LocalDate toDate) {
+        Person person = personRepository.findById(personId)
+            .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
+        
+        LocalDateTime fromDateTime = fromDate.atStartOfDay();
+        LocalDateTime toDateTime = toDate.atTime(LocalTime.MAX);
+        
+        List<Payment> payments = paymentRepository.findByPersonAndDateRange(person, fromDateTime, toDateTime);
+        List<PaymentDTO> paymentDTOs = payments.stream()
+            .map(this::convertToDTO)
+            .collect(Collectors.toList());
+        
+        long creditCount = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.CREDIT)
+            .count();
+        
+        long debitCount = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.DEBIT)
+            .count();
+        
+        BigDecimal totalCredits = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.CREDIT)
+            .map(PaymentDTO::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal totalDebits = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.DEBIT)
+            .map(PaymentDTO::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal balance = totalCredits.subtract(totalDebits);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("personId", personId);
+        result.put("personName", person.getName());
+        result.put("payments", paymentDTOs);
+        result.put("creditCount", creditCount);
+        result.put("debitCount", debitCount);
+        result.put("totalCredits", totalCredits);
+        result.put("totalDebits", totalDebits);
+        result.put("balance", balance);
+        result.put("fromDate", fromDate);
+        result.put("toDate", toDate);
+        
+        return result;
+    }
+    
     public PaymentSummaryDTO getPaymentSummary(Long personId) {
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
@@ -237,6 +290,94 @@ public class PaymentService {
         dto.setItemType(payment.getItemType());
         dto.setItemImageName(payment.getItemImageName());
         return dto;
+    }
+    
+    public byte[] generatePaymentHistoryPDF(Long personId, LocalDate fromDate, LocalDate toDate) throws IOException {
+        Map<String, Object> history = getPaymentHistoryByDateRange(personId, fromDate, toDate);
+        
+        // Generate HTML report that can be printed to PDF
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Payment History</title>");
+        html.append("<style>");
+        html.append("body { font-family: Arial, sans-serif; margin: 20px; }");
+        html.append("h1 { color: #2c3e50; }");
+        html.append("table { width: 100%; border-collapse: collapse; margin-top: 20px; }");
+        html.append("th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }");
+        html.append("th { background-color: #34495e; color: white; }");
+        html.append("tr:nth-child(even) { background-color: #f2f2f2; }");
+        html.append(".summary { margin: 20px 0; padding: 15px; background-color: #ecf0f1; border-radius: 5px; }");
+        html.append(".summary-item { margin: 5px 0; }");
+        html.append("@media print { body { margin: 0; } }");
+        html.append("</style></head><body>");
+        
+        String personName = (String) history.get("personName");
+        BigDecimal totalCredits = (BigDecimal) history.get("totalCredits");
+        BigDecimal totalDebits = (BigDecimal) history.get("totalDebits");
+        BigDecimal balance = (BigDecimal) history.get("balance");
+        Long creditCount = ((Number) history.get("creditCount")).longValue();
+        Long debitCount = ((Number) history.get("debitCount")).longValue();
+        
+        html.append("<h1>Payment History Report</h1>");
+        html.append("<div class='summary'>");
+        html.append("<div class='summary-item'><strong>Person:</strong> ").append(escapeHtml(personName)).append("</div>");
+        html.append("<div class='summary-item'><strong>From Date:</strong> ").append(fromDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
+        html.append("<div class='summary-item'><strong>To Date:</strong> ").append(toDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
+        html.append("<div class='summary-item'><strong>Total Credits:</strong> ₹").append(formatCurrency(totalCredits)).append(" (").append(creditCount).append(" transactions)</div>");
+        html.append("<div class='summary-item'><strong>Total Debits:</strong> ₹").append(formatCurrency(totalDebits)).append(" (").append(debitCount).append(" transactions)</div>");
+        html.append("<div class='summary-item'><strong>Balance:</strong> ₹").append(formatCurrency(balance)).append("</div>");
+        html.append("</div>");
+        
+        html.append("<table>");
+        html.append("<thead><tr>");
+        html.append("<th>ID</th>");
+        html.append("<th>Date & Time</th>");
+        html.append("<th>Payment Type</th>");
+        html.append("<th>Amount</th>");
+        html.append("<th>Item Type</th>");
+        html.append("<th>File Name</th>");
+        html.append("</tr></thead>");
+        html.append("<tbody>");
+        
+        @SuppressWarnings("unchecked")
+        List<PaymentDTO> payments = (List<PaymentDTO>) history.get("payments");
+        if (payments != null && !payments.isEmpty()) {
+            for (PaymentDTO payment : payments) {
+                html.append("<tr>");
+                html.append("<td>").append(String.format("%06d", payment.getId())).append("</td>");
+                html.append("<td>").append(payment.getTransactionDate() != null ? 
+                    payment.getTransactionDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getType() != null ? escapeHtml(payment.getType().toString()) : "N/A").append("</td>");
+                html.append("<td>₹").append(payment.getAmount() != null ? formatCurrency(payment.getAmount()) : "0.00").append("</td>");
+                html.append("<td>").append(payment.getItemType() != null ? escapeHtml(payment.getItemType()) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getFileName() != null ? escapeHtml(payment.getFileName().replace("_", "")) : "N/A").append("</td>");
+                html.append("</tr>");
+            }
+        } else {
+            html.append("<tr><td colspan='6' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+        }
+        
+        html.append("</tbody></table>");
+        html.append("<script>window.onload = function() { window.print(); }</script>");
+        html.append("</body></html>");
+        
+        // Return HTML that can be printed to PDF by browser
+        return html.toString().getBytes("UTF-8");
+    }
+    
+    // Helper method to escape HTML
+    private String escapeHtml(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;")
+                   .replace("\"", "&quot;")
+                   .replace("'", "&#39;");
+    }
+    
+    // Helper method to format currency
+    private String formatCurrency(BigDecimal amount) {
+        if (amount == null) return "0.00";
+        return String.format("%.2f", amount);
     }
 }
 

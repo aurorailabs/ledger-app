@@ -22,5 +22,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT COALESCE(SUM(CASE WHEN p.type = 'CREDIT' THEN p.amount ELSE -p.amount END), 0) " +
            "FROM Payment p WHERE p.person = :person")
     BigDecimal calculateTotalBalance(@Param("person") Person person);
+    
+    @Query("SELECT p FROM Payment p WHERE p.person = :person " +
+           "AND p.transactionDate >= :fromDate AND p.transactionDate <= :toDate " +
+           "ORDER BY p.transactionDate DESC")
+    List<Payment> findByPersonAndDateRange(@Param("person") Person person, 
+                                           @Param("fromDate") java.time.LocalDateTime fromDate,
+                                           @Param("toDate") java.time.LocalDateTime toDate);
 }
 

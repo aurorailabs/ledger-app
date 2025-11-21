@@ -14,7 +14,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/payments")
@@ -155,6 +157,45 @@ public class PaymentController {
             return new ResponseEntity<>(imageContent, headers, HttpStatus.OK);
         } catch (Exception e) {
             return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
+        }
+    }
+    
+    @GetMapping("/person/{personId}/history")
+    public ResponseEntity<Map<String, Object>> getPaymentHistory(
+            @PathVariable Long personId,
+            @RequestParam String fromDate,
+            @RequestParam String toDate) {
+        try {
+            LocalDate from = LocalDate.parse(fromDate);
+            LocalDate to = LocalDate.parse(toDate);
+            Map<String, Object> history = paymentService.getPaymentHistoryByDateRange(personId, from, to);
+            return new ResponseEntity<>(history, HttpStatus.OK);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+    
+    @GetMapping("/person/{personId}/history/pdf")
+    public ResponseEntity<byte[]> downloadPaymentHistoryPDF(
+            @PathVariable Long personId,
+            @RequestParam String fromDate,
+            @RequestParam String toDate) {
+        try {
+            LocalDate from = LocalDate.parse(fromDate);
+            LocalDate to = LocalDate.parse(toDate);
+            byte[] htmlBytes = paymentService.generatePaymentHistoryPDF(personId, from, to);
+            
+            HttpHeaders headers = new HttpHeaders();
+            // Return as HTML - browser can print to PDF using Ctrl+P or File > Print > Save as PDF
+            headers.setContentType(MediaType.TEXT_HTML);
+            String fileName = String.format("payment_history_%d_%s_to_%s.html", personId, fromDate, toDate);
+            headers.setContentDispositionFormData("attachment", fileName);
+            
+            return new ResponseEntity<>(htmlBytes, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 }

@@ -26,5 +26,10 @@ public class HomeController {
     public String personDetail(@PathVariable Long id) {
         return "person-detail";
     }
+    
+    @GetMapping("/download-history")
+    public String downloadHistory() {
+        return "download-history";
+    }
 }
 

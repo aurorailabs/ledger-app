@@ -18,6 +18,7 @@
                 <li><a href="/" class="active">Home</a></li>
                 <li><a href="/add-person">Add Person</a></li>
                 <li><a href="/add-payment">Add Payment</a></li>
+                <li><a href="/download-history">Download History</a></li>
             </ul>
         </aside>
 
@@ -28,6 +29,18 @@
             </div>
 
             <div id="alertContainer"></div>
+
+            <div class="search-container">
+                <div class="search-box-wrapper">
+                    <input type="text" 
+                           id="personSearch" 
+                           class="search-input" 
+                           placeholder="Search person by name..." 
+                           autocomplete="off">
+                    <div id="searchSuggestions" class="search-suggestions"></div>
+                </div>
+                <button id="clearSearch" class="btn-clear-search" style="display: none;" onclick="clearSearch()">Clear</button>
+            </div>
 
             <div class="table-container">
                 <div id="loading" class="loading" style="display: none;">

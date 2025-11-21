@@ -84,5 +84,29 @@ public class PersonController {
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+    
+    @GetMapping("/search/names")
+    public ResponseEntity<List<String>> searchPersonNames(@RequestParam String q) {
+        try {
+            List<String> names = personService.searchPersonNames(q);
+            return new ResponseEntity<>(names, HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+    
+    @GetMapping("/search/summaries")
+    public ResponseEntity<Page<PersonSummaryDTO>> searchPersonSummaries(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        try {
+            Pageable pageable = PageRequest.of(page, size);
+            Page<PersonSummaryDTO> summaries = personService.searchPersonSummaries(q, pageable);
+            return new ResponseEntity<>(summaries, HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
 }
 

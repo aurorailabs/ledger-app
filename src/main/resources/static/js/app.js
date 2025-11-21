@@ -3,6 +3,9 @@ let currentPage = 0;
 let pageSize = 10;
 let totalPages = 0;
 let totalElements = 0;
+let allPersonsData = []; // Store all persons for filtering
+let searchTimeout = null;
+let currentSearchTerm = '';
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
@@ -12,6 +15,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const path = window.location.pathname;
     if (path === '/' || path === '/index.html') {
         loadPersons();
+        initializeSearch();
     } else if (path === '/add-person') {
         loadStates();
     } else if (path === '/add-payment') {
@@ -67,7 +71,7 @@ function showAlert(message, type = 'success') {
 }
 
 // Load persons for home page
-async function loadPersons() {
+async function loadPersons(searchTerm = '') {
     const loading = document.getElementById('loading');
     const table = document.getElementById('personsTable');
     const tableBody = document.getElementById('personsTableBody');
@@ -78,7 +82,14 @@ async function loadPersons() {
     if (paginationContainer) paginationContainer.style.display = 'none';
     
     try {
-        const response = await fetch(`/api/persons/summaries?page=${currentPage}&size=${pageSize}`);
+        let url;
+        if (searchTerm && searchTerm.trim() !== '') {
+            url = `/api/persons/search/summaries?q=${encodeURIComponent(searchTerm)}&page=${currentPage}&size=${pageSize}`;
+        } else {
+            url = `/api/persons/summaries?page=${currentPage}&size=${pageSize}`;
+        }
+        
+        const response = await fetch(url);
         const data = await response.json();
         
         if (loading) loading.style.display = 'none';
@@ -90,11 +101,15 @@ async function loadPersons() {
             totalPages = data.totalPages;
             totalElements = data.totalElements;
             
+            // Store all persons data for filtering
+            allPersonsData = data.content;
+            
             renderPersonsTable(data.content);
             updatePaginationInfo();
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 40px;">No persons found. Add a person to get started.</td></tr>';
+                const message = searchTerm ? `No persons found matching "${searchTerm}"` : 'No persons found. Add a person to get started.';
+                tableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
             }
         }
@@ -162,14 +177,14 @@ function formatDate(dateString) {
 function loadPreviousPage() {
     if (currentPage > 0) {
         currentPage--;
-        loadPersons();
+        loadPersons(currentSearchTerm);
     }
 }
 
 function loadNextPage() {
     if (currentPage < totalPages - 1) {
         currentPage++;
-        loadPersons();
+        loadPersons(currentSearchTerm);
     }
 }
 
@@ -203,9 +218,140 @@ function updatePaginationInfo() {
         pageSizeSelect.addEventListener('change', function(e) {
             pageSize = parseInt(e.target.value);
             currentPage = 0;
-            loadPersons();
+            loadPersons(currentSearchTerm);
         });
     }
+}
+
+// Initialize search functionality
+function initializeSearch() {
+    const searchInput = document.getElementById('personSearch');
+    const suggestionsDiv = document.getElementById('searchSuggestions');
+    const clearBtn = document.getElementById('clearSearch');
+    
+    if (!searchInput || !suggestionsDiv) return;
+    
+    // Handle input typing with debounce
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.trim();
+        
+        // Clear previous timeout
+        if (searchTimeout) {
+            clearTimeout(searchTimeout);
+        }
+        
+        // Show/hide clear button
+        if (clearBtn) {
+            clearBtn.style.display = searchTerm ? 'block' : 'none';
+        }
+        
+        if (searchTerm.length >= 1) {
+            // Debounce: wait 300ms before searching
+            searchTimeout = setTimeout(() => {
+                searchPersonNames(searchTerm);
+            }, 300);
+        } else {
+            // Clear suggestions and reset to all persons
+            suggestionsDiv.innerHTML = '';
+            suggestionsDiv.style.display = 'none';
+            currentSearchTerm = '';
+            currentPage = 0;
+            loadPersons();
+        }
+    });
+    
+    // Handle clicking outside to close suggestions
+    document.addEventListener('click', function(event) {
+        if (!searchInput.contains(event.target) && !suggestionsDiv.contains(event.target)) {
+            suggestionsDiv.style.display = 'none';
+        }
+    });
+    
+    // Handle Enter key
+    searchInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const searchTerm = this.value.trim();
+            if (searchTerm) {
+                performSearch(searchTerm);
+            }
+        }
+    });
+}
+
+// Search person names for autocomplete
+async function searchPersonNames(searchTerm) {
+    const suggestionsDiv = document.getElementById('searchSuggestions');
+    if (!suggestionsDiv) return;
+    
+    try {
+        const response = await fetch(`/api/persons/search/names?q=${encodeURIComponent(searchTerm)}`);
+        const names = await response.json();
+        
+        if (names && names.length > 0) {
+            suggestionsDiv.innerHTML = names.map(name => 
+                `<div class="suggestion-item" onclick="selectSuggestion('${name.replace(/'/g, "\\'")}')">${highlightMatch(name, searchTerm)}</div>`
+            ).join('');
+            suggestionsDiv.style.display = 'block';
+        } else {
+            suggestionsDiv.innerHTML = '<div class="suggestion-item no-results">No matching persons found</div>';
+            suggestionsDiv.style.display = 'block';
+        }
+    } catch (error) {
+        console.error('Error searching person names:', error);
+        suggestionsDiv.style.display = 'none';
+    }
+}
+
+// Highlight matching text in suggestions
+function highlightMatch(text, searchTerm) {
+    if (!searchTerm) return text;
+    const regex = new RegExp(`(${searchTerm})`, 'gi');
+    return text.replace(regex, '<strong>$1</strong>');
+}
+
+// Select a suggestion and perform search
+function selectSuggestion(personName) {
+    const searchInput = document.getElementById('personSearch');
+    const suggestionsDiv = document.getElementById('searchSuggestions');
+    
+    if (searchInput) {
+        searchInput.value = personName;
+    }
+    if (suggestionsDiv) {
+        suggestionsDiv.style.display = 'none';
+    }
+    
+    performSearch(personName);
+}
+
+// Perform search and update table
+function performSearch(searchTerm) {
+    currentSearchTerm = searchTerm;
+    currentPage = 0;
+    loadPersons(searchTerm);
+}
+
+// Clear search
+function clearSearch() {
+    const searchInput = document.getElementById('personSearch');
+    const suggestionsDiv = document.getElementById('searchSuggestions');
+    const clearBtn = document.getElementById('clearSearch');
+    
+    if (searchInput) {
+        searchInput.value = '';
+    }
+    if (suggestionsDiv) {
+        suggestionsDiv.innerHTML = '';
+        suggestionsDiv.style.display = 'none';
+    }
+    if (clearBtn) {
+        clearBtn.style.display = 'none';
+    }
+    
+    currentSearchTerm = '';
+    currentPage = 0;
+    loadPersons();
 }
 
 // Load persons for dropdown in add payment form
