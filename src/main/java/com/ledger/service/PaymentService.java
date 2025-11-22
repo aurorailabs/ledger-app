@@ -44,7 +44,7 @@ public class PaymentService {
     private String uploadDir;
     
     public PaymentDTO createPayment(Long personId, PaymentType type, BigDecimal amount, 
-                                    MultipartFile file, String itemType, MultipartFile itemImage) throws IOException {
+                                    MultipartFile file, String itemType, MultipartFile itemImage, BigDecimal grams) throws IOException {
         System.out.println("=== Payment Service Debug ===");
         System.out.println("Service received itemType: '" + itemType + "'");
         System.out.println("Service received itemImage: " + (itemImage != null ? itemImage.getOriginalFilename() : "null"));
@@ -116,6 +116,12 @@ public class PaymentService {
         System.out.println("✓ Setting itemImageName: " + (itemImageName != null ? "'" + itemImageName + "'" : "null"));
         System.out.println("✓ Setting itemImagePath: " + (itemImagePath != null ? "'" + itemImagePath + "'" : "null"));
         System.out.println("✓ Setting itemImageContentType: " + (itemImageContentType != null ? "'" + itemImageContentType + "'" : "null"));
+        
+        // Set grams if provided (for GOLD or SILVER)
+        if (grams != null && grams.compareTo(BigDecimal.ZERO) > 0) {
+            payment.setGrams(grams);
+            System.out.println("✓ Setting grams: " + grams);
+        }
         
         // Calculate balance after this transaction
         BigDecimal currentBalance = paymentRepository.calculateTotalBalance(person);
@@ -224,6 +230,42 @@ public class PaymentService {
         
         BigDecimal balance = totalCredits.subtract(totalDebits);
         
+        // Calculate gold balance (sum of grams for GOLD items)
+        BigDecimal goldBalance = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && "GOLD".equalsIgnoreCase(p.getItemType()) && p.getGrams() != null)
+            .map(p -> {
+                // For CREDIT, add grams; for DEBIT, subtract grams
+                if (p.getType() == PaymentType.CREDIT) {
+                    return p.getGrams();
+                } else {
+                    return p.getGrams().negate();
+                }
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // Calculate silver balance (sum of grams for SILVER items)
+        BigDecimal silverBalance = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && "SILVER".equalsIgnoreCase(p.getItemType()) && p.getGrams() != null)
+            .map(p -> {
+                // For CREDIT, add grams; for DEBIT, subtract grams
+                if (p.getType() == PaymentType.CREDIT) {
+                    return p.getGrams();
+                } else {
+                    return p.getGrams().negate();
+                }
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // Calculate gold transaction count
+        long goldCount = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && "GOLD".equalsIgnoreCase(p.getItemType()))
+            .count();
+        
+        // Calculate silver transaction count
+        long silverCount = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && "SILVER".equalsIgnoreCase(p.getItemType()))
+            .count();
+        
         Map<String, Object> result = new HashMap<>();
         result.put("personId", personId);
         result.put("personName", person.getName());
@@ -233,6 +275,10 @@ public class PaymentService {
         result.put("totalCredits", totalCredits);
         result.put("totalDebits", totalDebits);
         result.put("balance", balance);
+        result.put("goldBalance", goldBalance);
+        result.put("silverBalance", silverBalance);
+        result.put("goldCount", goldCount);
+        result.put("silverCount", silverCount);
         result.put("fromDate", fromDate);
         result.put("toDate", toDate);
         
@@ -265,7 +311,43 @@ public class PaymentService {
         
         BigDecimal balance = paymentRepository.calculateTotalBalance(person);
         
-        return new PaymentSummaryDTO(
+        // Calculate gold balance (sum of grams for GOLD items)
+        BigDecimal goldBalance = payments.stream()
+            .filter(p -> p.getItemType() != null && "GOLD".equalsIgnoreCase(p.getItemType()) && p.getGrams() != null)
+            .map(p -> {
+                // For CREDIT, add grams; for DEBIT, subtract grams
+                if (p.getType() == PaymentType.CREDIT) {
+                    return p.getGrams();
+                } else {
+                    return p.getGrams().negate();
+                }
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // Calculate silver balance (sum of grams for SILVER items)
+        BigDecimal silverBalance = payments.stream()
+            .filter(p -> p.getItemType() != null && "SILVER".equalsIgnoreCase(p.getItemType()) && p.getGrams() != null)
+            .map(p -> {
+                // For CREDIT, add grams; for DEBIT, subtract grams
+                if (p.getType() == PaymentType.CREDIT) {
+                    return p.getGrams();
+                } else {
+                    return p.getGrams().negate();
+                }
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // Calculate gold transaction count
+        long goldCount = payments.stream()
+            .filter(p -> p.getItemType() != null && "GOLD".equalsIgnoreCase(p.getItemType()))
+            .count();
+        
+        // Calculate silver transaction count
+        long silverCount = payments.stream()
+            .filter(p -> p.getItemType() != null && "SILVER".equalsIgnoreCase(p.getItemType()))
+            .count();
+        
+        PaymentSummaryDTO summary = new PaymentSummaryDTO(
             person.getId(),
             person.getName(),
             payments,
@@ -275,6 +357,12 @@ public class PaymentService {
             totalDebits,
             balance
         );
+        summary.setGoldBalance(goldBalance);
+        summary.setSilverBalance(silverBalance);
+        summary.setGoldCount(goldCount);
+        summary.setSilverCount(silverCount);
+        
+        return summary;
     }
     
     private PaymentDTO convertToDTO(Payment payment) {
@@ -289,6 +377,7 @@ public class PaymentService {
         dto.setBalanceAfter(payment.getBalanceAfter());
         dto.setItemType(payment.getItemType());
         dto.setItemImageName(payment.getItemImageName());
+        dto.setGrams(payment.getGrams());
         return dto;
     }
     
@@ -316,6 +405,10 @@ public class PaymentService {
         BigDecimal balance = (BigDecimal) history.get("balance");
         Long creditCount = ((Number) history.get("creditCount")).longValue();
         Long debitCount = ((Number) history.get("debitCount")).longValue();
+        BigDecimal goldBalance = (BigDecimal) history.get("goldBalance");
+        BigDecimal silverBalance = (BigDecimal) history.get("silverBalance");
+        Long goldCount = ((Number) history.get("goldCount")).longValue();
+        Long silverCount = ((Number) history.get("silverCount")).longValue();
         
         html.append("<h1>Payment History Report</h1>");
         html.append("<div class='summary'>");
@@ -325,6 +418,8 @@ public class PaymentService {
         html.append("<div class='summary-item'><strong>Total Credits:</strong> ₹").append(formatCurrency(totalCredits)).append(" (").append(creditCount).append(" transactions)</div>");
         html.append("<div class='summary-item'><strong>Total Debits:</strong> ₹").append(formatCurrency(totalDebits)).append(" (").append(debitCount).append(" transactions)</div>");
         html.append("<div class='summary-item'><strong>Balance:</strong> ₹").append(formatCurrency(balance)).append("</div>");
+        html.append("<div class='summary-item'><strong>Gold Balance:</strong> ").append(goldBalance != null ? String.format("%.3f", goldBalance) : "0.000").append(" grams (").append(goldCount).append(" transactions)</div>");
+        html.append("<div class='summary-item'><strong>Silver Balance:</strong> ").append(silverBalance != null ? String.format("%.3f", silverBalance) : "0.000").append(" grams (").append(silverCount).append(" transactions)</div>");
         html.append("</div>");
         
         html.append("<table>");
@@ -334,6 +429,7 @@ public class PaymentService {
         html.append("<th>Payment Type</th>");
         html.append("<th>Amount</th>");
         html.append("<th>Item Type</th>");
+        html.append("<th>Grams</th>");
         html.append("<th>File Name</th>");
         html.append("</tr></thead>");
         html.append("<tbody>");
@@ -349,11 +445,12 @@ public class PaymentService {
                 html.append("<td>").append(payment.getType() != null ? escapeHtml(payment.getType().toString()) : "N/A").append("</td>");
                 html.append("<td>₹").append(payment.getAmount() != null ? formatCurrency(payment.getAmount()) : "0.00").append("</td>");
                 html.append("<td>").append(payment.getItemType() != null ? escapeHtml(payment.getItemType()) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getGrams() != null ? String.format("%.3f", payment.getGrams()) + " grams" : "N/A").append("</td>");
                 html.append("<td>").append(payment.getFileName() != null ? escapeHtml(payment.getFileName().replace("_", "")) : "N/A").append("</td>");
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='6' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='7' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");

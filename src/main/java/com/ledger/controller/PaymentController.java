@@ -33,7 +33,8 @@ public class PaymentController {
             @RequestParam("amount") BigDecimal amount,
             @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "itemType", required = false) String itemType,
-            @RequestParam(value = "itemImage", required = false) MultipartFile itemImage) {
+            @RequestParam(value = "itemImage", required = false) MultipartFile itemImage,
+            @RequestParam(value = "grams", required = false) BigDecimal grams) {
         try {
             System.out.println("=== Payment Controller Debug ===");
             System.out.println("Raw itemType parameter received: " + (itemType == null ? "null" : "'" + itemType + "'"));
@@ -59,7 +60,7 @@ public class PaymentController {
             }
             
             PaymentType paymentType = PaymentType.valueOf(type.toUpperCase());
-            PaymentDTO payment = paymentService.createPayment(personId, paymentType, amount, file, finalItemType, itemImage);
+            PaymentDTO payment = paymentService.createPayment(personId, paymentType, amount, file, finalItemType, itemImage, grams);
             return new ResponseEntity<>(payment, HttpStatus.CREATED);
         } catch (Exception e) {
             System.err.println("Error creating payment: " + e.getMessage());

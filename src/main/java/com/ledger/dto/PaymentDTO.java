@@ -15,6 +15,7 @@ public class PaymentDTO {
     private BigDecimal balanceAfter;
     private String itemType;
     private String itemImageName;
+    private BigDecimal grams;
     
     public PaymentDTO() {
     }
@@ -98,6 +99,14 @@ public class PaymentDTO {
     
     public void setItemImageName(String itemImageName) {
         this.itemImageName = itemImageName;
+    }
+    
+    public BigDecimal getGrams() {
+        return grams;
+    }
+    
+    public void setGrams(BigDecimal grams) {
+        this.grams = grams;
     }
 }
 

@@ -55,12 +55,17 @@
 
                     <div class="form-group">
                         <label for="itemType">Item Type *</label>
-                        <select id="itemType" name="itemType" required>
+                        <select id="itemType" name="itemType" required onchange="toggleGramsField()">
                             <option value="" disabled selected>Select Item Type</option>
                             <option value="GOLD">GOLD</option>
                             <option value="SILVER">SILVER</option>
-                            <option value="OTHERS">OTHERS</option>
+                            <option value="CASH">CASH</option>
                         </select>
+                    </div>
+
+                    <div class="form-group" id="gramsGroup" style="display: none;">
+                        <label for="grams">Grams *</label>
+                        <input type="number" id="grams" name="grams" step="0.001" min="0" placeholder="Enter grams">
                     </div>
 
                     <div class="form-group">

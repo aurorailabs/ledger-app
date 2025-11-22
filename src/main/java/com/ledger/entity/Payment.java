@@ -50,6 +50,9 @@ public class Payment {
     @Column(name = "item_image_content_type")
     private String itemImageContentType;
     
+    @Column(name = "grams", precision = 19, scale = 3)
+    private BigDecimal grams;
+    
     public Payment() {
         this.transactionDate = LocalDateTime.now();
     }
@@ -167,6 +170,14 @@ public class Payment {
     
     public void setItemImageContentType(String itemImageContentType) {
         this.itemImageContentType = itemImageContentType;
+    }
+    
+    public BigDecimal getGrams() {
+        return grams;
+    }
+    
+    public void setGrams(BigDecimal grams) {
+        this.grams = grams;
     }
 }
 

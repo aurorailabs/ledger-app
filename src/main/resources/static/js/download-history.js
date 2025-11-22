@@ -202,7 +202,7 @@ async function getHistory(event) {
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -221,11 +221,38 @@ function updateSummaryCards(data) {
     const creditCount = data.creditCount || 0;
     const debitCount = data.debitCount || 0;
     
+    // Handle gold and silver balance - they might be BigDecimal objects or strings from API
+    const goldBalance = data.goldBalance != null ? data.goldBalance : 0;
+    const silverBalance = data.silverBalance != null ? data.silverBalance : 0;
+    const goldCount = data.goldCount || 0;
+    const silverCount = data.silverCount || 0;
+    
     document.getElementById('totalCredits').textContent = formatCurrency(totalCredits);
     document.getElementById('totalDebits').textContent = formatCurrency(totalDebits);
     document.getElementById('balance').textContent = formatCurrency(balance);
-    document.getElementById('creditCount').textContent = `${creditCount} transactions`;
-    document.getElementById('debitCount').textContent = `${debitCount} transactions`;
+    document.getElementById('creditCount').textContent = `${creditCount} transaction${creditCount !== 1 ? 's' : ''}`;
+    document.getElementById('debitCount').textContent = `${debitCount} transaction${debitCount !== 1 ? 's' : ''}`;
+    
+    // Update gold and silver balance
+    const goldBalanceEl = document.getElementById('goldBalance');
+    if (goldBalanceEl) {
+        goldBalanceEl.textContent = formatGramsValue(goldBalance);
+    }
+    
+    const goldCountEl = document.getElementById('goldCount');
+    if (goldCountEl) {
+        goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
+    }
+    
+    const silverBalanceEl = document.getElementById('silverBalance');
+    if (silverBalanceEl) {
+        silverBalanceEl.textContent = formatGramsValue(silverBalance);
+    }
+    
+    const silverCountEl = document.getElementById('silverCount');
+    if (silverCountEl) {
+        silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
+    }
 }
 
 // Render payments table
@@ -239,6 +266,16 @@ function renderPaymentsTable(payments) {
         const paymentType = payment.type || 'N/A';
         const amount = formatCurrency(payment.amount);
         const itemType = payment.itemType || 'N/A';
+        const grams = payment.grams;
+        // Show grams if it exists (including 0), otherwise show N/A
+        let gramsDisplay = 'N/A';
+        if (grams != null && grams !== undefined) {
+            // Convert to number if needed
+            const numGrams = typeof grams === 'number' ? grams : parseFloat(grams);
+            if (!isNaN(numGrams)) {
+                gramsDisplay = formatGrams(numGrams);
+            }
+        }
         const itemImage = payment.itemImageName ? 
             `<img src="/api/payments/${payment.id}/item-image" alt="Item Image" class="item-image-thumbnail" onclick="viewFullImage('/api/payments/${payment.id}/item-image')">` : 
             'N/A';
@@ -254,6 +291,7 @@ function renderPaymentsTable(payments) {
                 <td>${paymentType}</td>
                 <td>${amount}</td>
                 <td>${itemType}</td>
+                <td>${gramsDisplay}</td>
                 <td>${itemImage}</td>
                 <td>${fileLink}</td>
             </tr>
@@ -267,6 +305,32 @@ function formatCurrency(amount) {
         style: 'currency',
         currency: 'INR'
     }).format(amount);
+}
+
+// Format grams value (without "grams" text)
+function formatGramsValue(grams) {
+    // Convert to number if it's a string or other type (BigDecimal from API)
+    let numGrams = grams;
+    if (grams != null && typeof grams !== 'number') {
+        numGrams = parseFloat(grams);
+        if (isNaN(numGrams)) numGrams = 0;
+    }
+    
+    if (numGrams == null || numGrams === 0) return '0.000';
+    
+    return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    }).format(numGrams);
+}
+
+// Format grams (with "grams" text for table display)
+function formatGrams(grams) {
+    if (!grams || grams === 0) return '0.000 grams';
+    return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    }).format(grams) + ' grams';
 }
 
 // Format payment ID as 6-digit sequence

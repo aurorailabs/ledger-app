@@ -60,6 +60,30 @@ async function loadPaymentSummary() {
             if (balanceEl) {
                 balanceEl.textContent = formatCurrency(data.balance || 0);
             }
+            
+            const goldBalanceEl = document.getElementById('goldBalance');
+            if (goldBalanceEl) {
+                const goldBalance = data.goldBalance || 0;
+                goldBalanceEl.textContent = formatGramsValue(goldBalance);
+            }
+            
+            const goldCountEl = document.getElementById('goldCount');
+            if (goldCountEl) {
+                const goldCount = data.goldCount || 0;
+                goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
+            }
+            
+            const silverBalanceEl = document.getElementById('silverBalance');
+            if (silverBalanceEl) {
+                const silverBalance = data.silverBalance || 0;
+                silverBalanceEl.textContent = formatGramsValue(silverBalance);
+            }
+            
+            const silverCountEl = document.getElementById('silverCount');
+            if (silverCountEl) {
+                const silverCount = data.silverCount || 0;
+                silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
+            }
         }
         
         // Render payments table
@@ -72,7 +96,7 @@ async function loadPaymentSummary() {
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -98,6 +122,9 @@ function renderPaymentsTable(payments) {
         if (!itemType || itemType.trim() === '') {
             itemType = 'N/A';
         }
+        // Handle grams
+        const grams = payment.grams;
+        const gramsDisplay = (grams != null && grams > 0) ? formatGrams(grams) : 'N/A';
         // Handle itemImageName - check both itemImageName and item_image_name for compatibility
         const itemImageName = payment.itemImageName || payment.item_image_name;
         let itemImage = 'N/A';
@@ -115,11 +142,30 @@ function renderPaymentsTable(payments) {
                 <td>${paymentType}</td>
                 <td>${amount}</td>
                 <td>${itemType}</td>
+                <td>${gramsDisplay}</td>
                 <td>${itemImage}</td>
                 <td>${uploadedFile}</td>
             </tr>
         `;
     }).join('');
+}
+
+// Format grams value (without "grams" text)
+function formatGramsValue(grams) {
+    if (!grams || grams === 0) return '0.000';
+    return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    }).format(grams);
+}
+
+// Format grams (with "grams" text for table display)
+function formatGrams(grams) {
+    if (!grams || grams === 0) return '0.000 grams';
+    return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    }).format(grams) + ' grams';
 }
 
 // Download payment file

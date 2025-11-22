@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', function() {
         loadStates();
     } else if (path === '/add-payment') {
         loadPersonsForDropdown();
+        initializeItemTypeHandler();
     }
 });
 
@@ -472,6 +473,34 @@ async function submitPersonForm(event) {
     }
 }
 
+// Toggle grams field visibility based on item type
+function toggleGramsField() {
+    const itemTypeSelect = document.getElementById('itemType');
+    const gramsGroup = document.getElementById('gramsGroup');
+    const gramsInput = document.getElementById('grams');
+    
+    if (itemTypeSelect && gramsGroup && gramsInput) {
+        const itemType = itemTypeSelect.value;
+        if (itemType === 'GOLD' || itemType === 'SILVER') {
+            gramsGroup.style.display = 'block';
+            gramsInput.required = true;
+        } else {
+            gramsGroup.style.display = 'none';
+            gramsInput.required = false;
+            gramsInput.value = '';
+        }
+    }
+}
+
+// Initialize item type handler
+function initializeItemTypeHandler() {
+    const itemTypeSelect = document.getElementById('itemType');
+    if (itemTypeSelect) {
+        // Check initial value in case page is reloaded with a value
+        toggleGramsField();
+    }
+}
+
 // Submit payment form
 async function submitPaymentForm(event) {
     event.preventDefault();
@@ -490,6 +519,16 @@ async function submitPaymentForm(event) {
         return false;
     }
     
+    // Validate grams if GOLD or SILVER is selected
+    if (itemTypeValue === 'GOLD' || itemTypeValue === 'SILVER') {
+        const gramsInput = document.getElementById('grams');
+        if (!gramsInput || !gramsInput.value || parseFloat(gramsInput.value) <= 0) {
+            showAlert('Please enter grams for ' + itemTypeValue, 'error');
+            if (gramsInput) gramsInput.focus();
+            return false;
+        }
+    }
+    
     const formData = new FormData();
     formData.append('personId', document.getElementById('personId').value);
     formData.append('type', document.getElementById('paymentType').value);
@@ -500,6 +539,15 @@ async function submitPaymentForm(event) {
     console.log('=== Frontend Debug ===');
     console.log('✓ Item Type selected: "' + itemTypeValue + '"');
     console.log('✓ FormData itemType appended: "' + itemTypeValue + '"');
+    
+    // Append grams if GOLD or SILVER is selected
+    if (itemTypeValue === 'GOLD' || itemTypeValue === 'SILVER') {
+        const gramsInput = document.getElementById('grams');
+        if (gramsInput && gramsInput.value) {
+            formData.append('grams', gramsInput.value);
+            console.log('✓ Grams appended: "' + gramsInput.value + '"');
+        }
+    }
     
     // Append itemImage if selected
     const itemImageInput = document.getElementById('itemImage');
