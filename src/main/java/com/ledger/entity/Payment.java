@@ -3,6 +3,7 @@ package com.ledger.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "payments")
@@ -32,7 +33,7 @@ public class Payment {
     @Column(name = "file_content_type")
     private String fileContentType;
     
-    @Column(nullable = false)
+    @Column(name = "transaction_date", nullable = false)
     private LocalDateTime transactionDate;
     
     @Column(name = "balance_after", precision = 19, scale = 2)
@@ -52,6 +53,9 @@ public class Payment {
     
     @Column(name = "grams", precision = 19, scale = 3)
     private BigDecimal grams;
+    
+    @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<ReceiptFile> receiptFiles;
     
     public Payment() {
         this.transactionDate = LocalDateTime.now();
@@ -178,6 +182,14 @@ public class Payment {
     
     public void setGrams(BigDecimal grams) {
         this.grams = grams;
+    }
+    
+    public List<ReceiptFile> getReceiptFiles() {
+        return receiptFiles;
+    }
+    
+    public void setReceiptFiles(List<ReceiptFile> receiptFiles) {
+        this.receiptFiles = receiptFiles;
     }
 }
 

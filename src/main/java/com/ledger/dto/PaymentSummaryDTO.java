@@ -13,9 +13,11 @@ public class PaymentSummaryDTO {
     private BigDecimal totalDebits;
     private BigDecimal balance;
     private BigDecimal goldBalance;
-    private BigDecimal silverBalance;
+    // SILVER - Commented out
+    // private BigDecimal silverBalance;
     private long goldCount;
-    private long silverCount;
+    // SILVER - Commented out
+    // private long silverCount;
     
     public PaymentSummaryDTO() {
     }
@@ -32,7 +34,8 @@ public class PaymentSummaryDTO {
         this.totalDebits = totalDebits;
         this.balance = balance;
         this.goldBalance = BigDecimal.ZERO;
-        this.silverBalance = BigDecimal.ZERO;
+        // SILVER - Commented out
+        // this.silverBalance = BigDecimal.ZERO;
     }
     
     // Getters and Setters
@@ -108,13 +111,14 @@ public class PaymentSummaryDTO {
         this.goldBalance = goldBalance;
     }
     
-    public BigDecimal getSilverBalance() {
-        return silverBalance;
-    }
-    
-    public void setSilverBalance(BigDecimal silverBalance) {
-        this.silverBalance = silverBalance;
-    }
+    // SILVER - Commented out
+    // public BigDecimal getSilverBalance() {
+    //     return silverBalance;
+    // }
+    // 
+    // public void setSilverBalance(BigDecimal silverBalance) {
+    //     this.silverBalance = silverBalance;
+    // }
     
     public long getGoldCount() {
         return goldCount;
@@ -124,12 +128,13 @@ public class PaymentSummaryDTO {
         this.goldCount = goldCount;
     }
     
-    public long getSilverCount() {
-        return silverCount;
-    }
-    
-    public void setSilverCount(long silverCount) {
-        this.silverCount = silverCount;
-    }
+    // SILVER - Commented out
+    // public long getSilverCount() {
+    //     return silverCount;
+    // }
+    // 
+    // public void setSilverCount(long silverCount) {
+    //     this.silverCount = silverCount;
+    // }
 }
 

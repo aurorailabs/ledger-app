@@ -17,6 +17,16 @@ public class HomeController {
         return "add-person";
     }
     
+    @GetMapping("/persons")
+    public String persons() {
+        return "persons-list";
+    }
+    
+    @GetMapping("/edit-person/{id}")
+    public String editPerson(@PathVariable Long id) {
+        return "edit-person";
+    }
+    
     @GetMapping("/add-payment")
     public String addPayment() {
         return "add-payment";

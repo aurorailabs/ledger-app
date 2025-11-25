@@ -81,32 +81,32 @@ async function searchPersonNames(searchTerm) {
     console.log('Searching for person names:', searchTerm);
     
     try {
-        const response = await fetch(`/api/persons/search/names?q=${encodeURIComponent(searchTerm)}`);
+        // Use the filter endpoint which is more reliable and case-insensitive
+        const response = await fetch(`/api/persons/summaries/filter?page=0&size=1000&name=${encodeURIComponent(searchTerm)}`);
         if (!response.ok) {
             throw new Error('Failed to fetch person names');
         }
-        const names = await response.json();
-        console.log('Found names:', names);
+        const data = await response.json();
+        const persons = data.content || [];
+        console.log('Found persons:', persons.length, 'for search term:', searchTerm);
         
-        if (names && names.length > 0) {
-            // Fetch person IDs for the names (same as home page but we need IDs)
-            const personsResponse = await fetch(`/api/persons`);
-            if (!personsResponse.ok) {
-                throw new Error('Failed to fetch persons');
-            }
-            const allPersons = await personsResponse.json();
-            console.log('All persons:', allPersons);
-            
-            suggestionsDiv.innerHTML = names.map(name => {
-                const person = allPersons.find(p => p.name === name);
-                const personId = person ? person.id : '';
+        if (persons && persons.length > 0) {
+            suggestionsDiv.innerHTML = persons.map(person => {
+                const personId = person.personId || '';
+                const personName = person.personName || '';
+                console.log('Person:', personName, 'ID:', personId);
+                
+                if (!personId) {
+                    console.warn('No person ID found for person:', person);
+                }
+                
                 // Use onclick pattern like home page, but pass both ID and name
                 // Escape single quotes properly
-                const escapedName = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                return `<div class="suggestion-item" onclick="selectPersonForHistory('${personId}', '${escapedName}')">${highlightMatch(name, searchTerm)}</div>`;
+                const escapedName = personName.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                return `<div class="suggestion-item" onclick="selectPersonForHistory('${personId}', '${escapedName}')">${highlightMatch(personName, searchTerm)}</div>`;
             }).join('');
             suggestionsDiv.style.display = 'block';
-            console.log('Suggestions displayed, count:', names.length);
+            console.log('Suggestions displayed, count:', persons.length);
         } else {
             suggestionsDiv.innerHTML = '<div class="suggestion-item no-results">No matching persons found</div>';
             suggestionsDiv.style.display = 'block';
@@ -127,6 +127,7 @@ function highlightMatch(text, searchTerm) {
 
 // Select a person from suggestions (global function like home page)
 function selectPersonForHistory(personId, personName) {
+    console.log('selectPersonForHistory called:', { personId, personName });
     const searchInput = document.getElementById('personNameSearch');
     const suggestionsDiv = document.getElementById('personSuggestions');
     const personIdInput = document.getElementById('selectedPersonId');
@@ -137,6 +138,9 @@ function selectPersonForHistory(personId, personName) {
     if (personIdInput) {
         personIdInput.value = personId;
         currentPersonId = personId;
+        console.log('Person ID set to:', personId);
+    } else {
+        console.error('selectedPersonId input not found!');
     }
     if (suggestionsDiv) {
         suggestionsDiv.style.display = 'none';
@@ -147,17 +151,38 @@ function selectPersonForHistory(personId, personName) {
 async function getHistory(event) {
     event.preventDefault();
     
-    const personId = document.getElementById('selectedPersonId').value;
+    const personIdInput = document.getElementById('selectedPersonId');
+    const personNameInput = document.getElementById('personNameSearch');
+    const personId = personIdInput ? personIdInput.value : null;
     const fromDate = document.getElementById('fromDate').value;
     const toDate = document.getElementById('toDate').value;
     
-    if (!personId) {
-        showAlert('Please select a person', 'error');
+    console.log('getHistory called:', { personId, personName: personNameInput ? personNameInput.value : 'N/A', fromDate, toDate });
+    
+    if (!personId || personId.trim() === '') {
+        console.error('Person ID is missing. Person name:', personNameInput ? personNameInput.value : 'N/A');
+        showAlert('Please select a person from the suggestions', 'error');
+        return;
+    }
+    
+    // Validate personId is a number
+    const personIdNum = parseInt(personId);
+    if (isNaN(personIdNum) || personIdNum <= 0) {
+        console.error('Invalid person ID:', personId);
+        showAlert('Invalid person selected. Please select a person from the suggestions', 'error');
         return;
     }
     
     if (!fromDate || !toDate) {
         showAlert('Please select both from date and to date', 'error');
+        return;
+    }
+    
+    // Validate date format (YYYY-MM-DD)
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dateRegex.test(fromDate) || !dateRegex.test(toDate)) {
+        console.error('Invalid date format. fromDate:', fromDate, 'toDate:', toDate);
+        showAlert('Invalid date format. Please use YYYY-MM-DD format', 'error');
         return;
     }
     
@@ -181,17 +206,30 @@ async function getHistory(event) {
     if (summaryCards) summaryCards.style.display = 'none';
     
     try {
+        console.log('Fetching payment history:', { personId, fromDate, toDate });
         const response = await fetch(`/api/payments/person/${personId}/history?fromDate=${fromDate}&toDate=${toDate}`);
+        console.log('Response status:', response.status, response.statusText);
+        
         if (!response.ok) {
-            throw new Error('Failed to load payment history');
+            const errorText = await response.text();
+            console.error('Error response:', errorText);
+            throw new Error(`Failed to load payment history: ${response.status} ${response.statusText}`);
         }
         
         const data = await response.json();
+        console.log('Payment history data received:', data);
+        console.log('Full data object:', JSON.stringify(data, null, 2));
+        console.log('Payments count:', data.payments ? data.payments.length : 0);
+        if (data.payments && data.payments.length > 0) {
+            console.log('First payment sample:', data.payments[0]);
+        }
         
         if (loading) loading.style.display = 'none';
         if (resultsSection) resultsSection.style.display = 'block';
         
-        if (data.payments && data.payments.length > 0) {
+        // Check if payments array exists and has items
+        if (data && data.payments && Array.isArray(data.payments) && data.payments.length > 0) {
+            console.log('Rendering table with', data.payments.length, 'payments');
             if (table) table.style.display = 'table';
             if (summaryCards) summaryCards.style.display = 'flex';
             
@@ -201,9 +239,27 @@ async function getHistory(event) {
             // Render payments table
             renderPaymentsTable(data.payments);
         } else {
+            console.warn('No payments found or payments array is empty/invalid');
+            console.log('Data structure:', {
+                hasData: !!data,
+                hasPayments: !!(data && data.payments),
+                isArray: data && data.payments && Array.isArray(data.payments),
+                length: data && data.payments ? data.payments.length : 'N/A',
+                personName: data ? data.personName : 'N/A',
+                fromDate: data ? data.fromDate : 'N/A',
+                toDate: data ? data.toDate : 'N/A'
+            });
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+                const message = data && data.personName 
+                    ? `No payments found for ${data.personName} in the selected date range (${fromDate} to ${toDate}). Please try expanding the date range.`
+                    : 'No payments found for the selected date range. Please try expanding the date range.';
+                tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
+            }
+            // Still show summary cards even if no payments
+            if (summaryCards) summaryCards.style.display = 'flex';
+            if (data) {
+                updateSummaryCards(data);
             }
         }
     } catch (error) {
@@ -223,15 +279,18 @@ function updateSummaryCards(data) {
     
     // Handle gold and silver balance - they might be BigDecimal objects or strings from API
     const goldBalance = data.goldBalance != null ? data.goldBalance : 0;
-    const silverBalance = data.silverBalance != null ? data.silverBalance : 0;
+    // SILVER - Commented out
+    // const silverBalance = data.silverBalance != null ? data.silverBalance : 0;
     const goldCount = data.goldCount || 0;
-    const silverCount = data.silverCount || 0;
+    // SILVER - Commented out
+    // const silverCount = data.silverCount || 0;
     
-    document.getElementById('totalCredits').textContent = formatCurrency(totalCredits);
-    document.getElementById('totalDebits').textContent = formatCurrency(totalDebits);
+    // Total Credits and Total Debits - Commented out
+    // document.getElementById('totalCredits').textContent = formatCurrency(totalCredits);
+    // document.getElementById('totalDebits').textContent = formatCurrency(totalDebits);
     document.getElementById('balance').textContent = formatCurrency(balance);
-    document.getElementById('creditCount').textContent = `${creditCount} transaction${creditCount !== 1 ? 's' : ''}`;
-    document.getElementById('debitCount').textContent = `${debitCount} transaction${debitCount !== 1 ? 's' : ''}`;
+    // document.getElementById('creditCount').textContent = `${creditCount} transaction${creditCount !== 1 ? 's' : ''}`;
+    // document.getElementById('debitCount').textContent = `${debitCount} transaction${debitCount !== 1 ? 's' : ''}`;
     
     // Update gold and silver balance
     const goldBalanceEl = document.getElementById('goldBalance');
@@ -244,59 +303,84 @@ function updateSummaryCards(data) {
         goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
     }
     
-    const silverBalanceEl = document.getElementById('silverBalance');
-    if (silverBalanceEl) {
-        silverBalanceEl.textContent = formatGramsValue(silverBalance);
-    }
-    
-    const silverCountEl = document.getElementById('silverCount');
-    if (silverCountEl) {
-        silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
-    }
+    // SILVER - Commented out
+    // const silverBalanceEl = document.getElementById('silverBalance');
+    // if (silverBalanceEl) {
+    //     silverBalanceEl.textContent = formatGramsValue(silverBalance);
+    // }
+    // 
+    // const silverCountEl = document.getElementById('silverCount');
+    // if (silverCountEl) {
+    //     silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
+    // }
 }
 
 // Render payments table
 function renderPaymentsTable(payments) {
     const tableBody = document.getElementById('paymentsTableBody');
-    if (!tableBody) return;
+    if (!tableBody) {
+        console.error('paymentsTableBody element not found!');
+        return;
+    }
     
-    tableBody.innerHTML = payments.map(payment => {
-        const paymentId = formatPaymentId(payment.id);
-        const dateTime = formatDate(payment.transactionDate);
-        const paymentType = payment.type || 'N/A';
-        const amount = formatCurrency(payment.amount);
-        const itemType = payment.itemType || 'N/A';
-        const grams = payment.grams;
-        // Show grams if it exists (including 0), otherwise show N/A
-        let gramsDisplay = 'N/A';
-        if (grams != null && grams !== undefined) {
-            // Convert to number if needed
-            const numGrams = typeof grams === 'number' ? grams : parseFloat(grams);
-            if (!isNaN(numGrams)) {
-                gramsDisplay = formatGrams(numGrams);
+    if (!payments || !Array.isArray(payments)) {
+        console.error('Invalid payments data:', payments);
+        tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
+        return;
+    }
+    
+    console.log('Rendering payments table with', payments.length, 'payments');
+    if (payments.length > 0) {
+        console.log('Sample payment:', payments[0]);
+        console.log('Sample payment keys:', Object.keys(payments[0]));
+    }
+    
+    if (payments.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+        return;
+    }
+    
+    tableBody.innerHTML = payments.map((payment, index) => {
+        try {
+            const paymentId = formatPaymentId(payment.id);
+            const personName = payment.personName || payment.person_name || 'N/A';
+            const phoneNumber = payment.phoneNumber || payment.phone_number || 'N/A';
+            const dateTime = formatDate(payment.transactionDate || payment.transaction_date);
+            const paymentType = payment.type || payment.payment_type || 'N/A';
+            const amount = payment.amount ? formatCurrency(payment.amount) : '₹0.00';
+            
+            // Calculate gold grams - only for GOLD item type
+            let goldGrams = '0.000';
+            const itemType = payment.itemType || payment.item_type;
+            if (itemType && itemType.toUpperCase() === 'GOLD' && payment.grams != null) {
+                const numGrams = typeof payment.grams === 'number' ? payment.grams : parseFloat(payment.grams);
+                if (!isNaN(numGrams)) {
+                    goldGrams = formatGramsValue(numGrams);
+                }
             }
+            
+            return `
+                <tr>
+                    <td style="text-align: center;">${paymentId}</td>
+                    <td>${personName}</td>
+                    <td>${phoneNumber}</td>
+                    <td>${dateTime}</td>
+                    <td style="text-align: center;">${paymentType}</td>
+                    <td style="text-align: right;">${amount}</td>
+                    <td style="text-align: right;">${goldGrams}</td>
+                </tr>
+            `;
+        } catch (error) {
+            console.error('Error rendering payment at index', index, ':', error, payment);
+            return `
+                <tr>
+                    <td colspan="7" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
+                </tr>
+            `;
         }
-        const itemImage = payment.itemImageName ? 
-            `<img src="/api/payments/${payment.id}/item-image" alt="Item Image" class="item-image-thumbnail" onclick="viewFullImage('/api/payments/${payment.id}/item-image')">` : 
-            'N/A';
-        const fileName = payment.fileName || 'N/A';
-        const fileLink = payment.fileName ? 
-            `<a href="/api/payments/${payment.id}/file" download="${payment.fileName.replace(/_$/, '')}">${fileName.replace(/_$/, '')}</a>` : 
-            'N/A';
-        
-        return `
-            <tr>
-                <td>${paymentId}</td>
-                <td>${dateTime}</td>
-                <td>${paymentType}</td>
-                <td>${amount}</td>
-                <td>${itemType}</td>
-                <td>${gramsDisplay}</td>
-                <td>${itemImage}</td>
-                <td>${fileLink}</td>
-            </tr>
-        `;
     }).join('');
+    
+    console.log('Table rendered successfully');
 }
 
 // Format currency
@@ -358,9 +442,78 @@ function formatDate(dateString) {
     }
 }
 
-// View full image
-function viewFullImage(imageUrl) {
-    window.open(imageUrl, '_blank');
+// Download receipt file
+async function downloadReceiptFile(receiptFileId, event) {
+    if (event) {
+        event.preventDefault();
+    }
+    try {
+        const response = await fetch(`/api/payments/receipt-files/${receiptFileId}`);
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const contentDisposition = response.headers.get('Content-Disposition');
+            let filename = 'receipt.pdf';
+            if (contentDisposition) {
+                const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                if (filenameMatch && filenameMatch[1]) {
+                    filename = filenameMatch[1].replace(/['"]/g, '').trim();
+                    if (filename.endsWith('_')) {
+                        filename = filename.slice(0, -1);
+                    }
+                }
+            }
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } else {
+            showAlert('File not found.', 'error');
+        }
+    } catch (error) {
+        console.error('Error downloading file:', error);
+        showAlert('Error downloading file. Please try again.', 'error');
+    }
+}
+
+// Download payment file (legacy - for old single file)
+async function downloadPaymentFile(paymentId, event) {
+    if (event) {
+        event.preventDefault();
+    }
+    try {
+        const response = await fetch(`/api/payments/${paymentId}/file`);
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const contentDisposition = response.headers.get('Content-Disposition');
+            let filename = 'receipt.pdf';
+            if (contentDisposition) {
+                const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                if (filenameMatch && filenameMatch[1]) {
+                    filename = filenameMatch[1].replace(/['"]/g, '').trim();
+                    if (filename.endsWith('_')) {
+                        filename = filename.slice(0, -1);
+                    }
+                }
+            }
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } else {
+            showAlert('File not found for this payment.', 'error');
+        }
+    } catch (error) {
+        console.error('Error downloading file:', error);
+        showAlert('Error downloading file. Please try again.', 'error');
+    }
 }
 
 // Download PDF

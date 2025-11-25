@@ -16,7 +16,7 @@
             </div> -->
             <ul class="sidebar-menu">
                 <li><a href="/">Home</a></li>
-                <li><a href="/add-person" class="active">Add Person</a></li>
+                <li><a href="/persons">Persons</a></li>
                 <li><a href="/add-payment">Add Payment</a></li>
                 <li><a href="/download-history">Download History</a></li>
             </ul>
@@ -30,8 +30,8 @@
 
             <div id="alertContainer"></div>
 
-            <div class="form-container">
-                <form id="personForm" onsubmit="submitPersonForm(event)">
+            <div class="form-container" style="display: flex; gap: 30px; align-items: flex-start;">
+                <form id="personForm" onsubmit="submitPersonForm(event)" style="flex: 1;">
                     <div class="form-group">
                         <label for="name">Name *</label>
                         <input type="text" id="name" name="name" required>
@@ -42,10 +42,38 @@
                         <select id="type" name="type" required>
                             <option value="">Select Type</option>
                             <option value="FRIEND">Friend</option>
-                            <option value="COLLEAGUE">Colleague</option>
-                            <option value="RELATIVE">Relative</option>
+                            <option value="WORKER">Worker</option>
+                            <option value="CUSTOMER">Customer</option>
                             <option value="OTHER">Other</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phoneNumber">Phone Number *</label>
+                        <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="Enter phone number" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="alternativePhoneNumber">Alternative Phone Number</label>
+                        <input type="tel" id="alternativePhoneNumber" name="alternativePhoneNumber" placeholder="Enter alternative phone number">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="photo">Photo</label>
+                        <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.gif,.webp" onchange="previewPhoto(event)">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="city">City</label>
+                        <div style="display: flex; gap: 10px; align-items: flex-end;">
+                            <select id="city" name="city" style="flex: 1;">
+                                <option value="">Select City</option>
+                            </select>
+                            <input type="text" id="newCityInput" placeholder="Enter new city" style="flex: 1; display: none;">
+                            <button type="button" id="addCityBtn" class="btn-add-city" onclick="showAddCityInput()">Add</button>
+                            <button type="button" id="saveCityBtn" class="btn-save-city" onclick="saveNewCity()" style="display: none;">Save</button>
+                            <button type="button" id="cancelCityBtn" class="btn-cancel-city" onclick="cancelAddCity()" style="display: none;">Cancel</button>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -54,8 +82,8 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="street">Street *</label>
-                        <input type="text" id="street" name="street" required>
+                        <label for="street">Street</label>
+                        <input type="text" id="street" name="street">
                     </div>
 
                     <div class="form-group">
@@ -64,23 +92,16 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="mandal">Mandal</label>
-                        <input type="text" id="mandal" name="mandal">
-                    </div>
-
-                   
-
-                    <div class="form-group">
-                        <label for="state">State *</label>
-                        <select id="state" name="state" required>
+                        <label for="state">State</label>
+                        <select id="state" name="state">
                             <option value="">Select State</option>
                         </select>
                     </div>
 
                     <div class="form-group">
-                        <label for="district">District *</label>
-                        <select id="district" name="district" required>
-                            <option value="">Select District</option>
+                        <label for="district">City/District</label>
+                        <select id="district" name="district">
+                            <option value="">Select City/District</option>
                         </select>
                     </div>
 
@@ -96,9 +117,19 @@
 
                     <div class="form-actions">
                         <button type="submit" class="btn-submit">Add Person</button>
-                        <a href="/" class="btn-cancel">Cancel</a>
+                        <a href="/persons" class="btn-cancel">Cancel</a>
                     </div>
                 </form>
+                
+                <!-- Photo Preview Box -->
+                <div class="photo-preview-container">
+                    <div class="photo-preview-box" id="photoPreviewBox">
+                        <div class="photo-placeholder" id="photoPlaceholder">
+                            <span>Photo</span>
+                        </div>
+                        <img id="photoPreview" src="" alt="Photo Preview" style="display: none; max-width: 100%; max-height: 100%; object-fit: contain;">
+                    </div>
+                </div>
             </div>
         </main>
     </div>

@@ -31,10 +31,9 @@ public class PaymentController {
             @RequestParam("personId") Long personId,
             @RequestParam("type") String type,
             @RequestParam("amount") BigDecimal amount,
-            @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "itemType", required = false) String itemType,
-            @RequestParam(value = "itemImage", required = false) MultipartFile itemImage,
-            @RequestParam(value = "grams", required = false) BigDecimal grams) {
+            @RequestParam(value = "grams", required = false) BigDecimal grams,
+            @RequestParam(value = "receiptFiles", required = false) List<MultipartFile> receiptFiles) {
         try {
             System.out.println("=== Payment Controller Debug ===");
             System.out.println("Raw itemType parameter received: " + (itemType == null ? "null" : "'" + itemType + "'"));
@@ -49,18 +48,21 @@ public class PaymentController {
             String finalItemType = itemType.trim();
             System.out.println("itemType validated and set to: '" + finalItemType + "'");
             
-            System.out.println("itemImage == null: " + (itemImage == null));
-            if (itemImage != null) {
-                System.out.println("itemImage.isEmpty(): " + itemImage.isEmpty());
-                if (!itemImage.isEmpty()) {
-                    System.out.println("itemImage.getOriginalFilename(): " + itemImage.getOriginalFilename());
-                    System.out.println("itemImage.getSize(): " + itemImage.getSize());
-                    System.out.println("itemImage.getContentType(): " + itemImage.getContentType());
+            // Validate receipt files count if provided (2-5 files, all optional)
+            if (receiptFiles != null && !receiptFiles.isEmpty()) {
+                // Filter out empty files
+                long nonEmptyCount = receiptFiles.stream().filter(f -> f != null && !f.isEmpty()).count();
+                
+                if (nonEmptyCount > 0 && nonEmptyCount < 2) {
+                    return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+                }
+                if (nonEmptyCount > 5) {
+                    return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
                 }
             }
             
             PaymentType paymentType = PaymentType.valueOf(type.toUpperCase());
-            PaymentDTO payment = paymentService.createPayment(personId, paymentType, amount, file, finalItemType, itemImage, grams);
+            PaymentDTO payment = paymentService.createPayment(personId, paymentType, amount, finalItemType, grams, receiptFiles);
             return new ResponseEntity<>(payment, HttpStatus.CREATED);
         } catch (Exception e) {
             System.err.println("Error creating payment: " + e.getMessage());
@@ -126,10 +128,37 @@ public class PaymentController {
     @GetMapping("/person/{personId}/summary")
     public ResponseEntity<PaymentSummaryDTO> getPaymentSummary(@PathVariable Long personId) {
         try {
+            System.out.println("Getting payment summary for person ID: " + personId);
             PaymentSummaryDTO summary = paymentService.getPaymentSummary(personId);
+            if (summary == null) {
+                System.err.println("Payment summary is null for person ID: " + personId);
+                return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
+            }
+            System.out.println("Payment summary retrieved successfully for person ID: " + personId);
             return new ResponseEntity<>(summary, HttpStatus.OK);
         } catch (Exception e) {
+            System.err.println("Error getting payment summary for person ID " + personId + ": " + e.getMessage());
+            e.printStackTrace();
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+    
+    @GetMapping("/receipt-files/{receiptFileId}")
+    public ResponseEntity<byte[]> getReceiptFile(@PathVariable Long receiptFileId) {
+        try {
+            byte[] fileContent = paymentService.getReceiptFile(receiptFileId);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            
+            com.ledger.entity.ReceiptFile receiptFile = paymentService.getReceiptFileEntity(receiptFileId);
+            String fileName = receiptFile.getFileName();
+            if (fileName != null && fileName.endsWith("_")) {
+                fileName = fileName.substring(0, fileName.length() - 1);
+            }
+            headers.setContentDispositionFormData("attachment", fileName);
+            return new ResponseEntity<>(fileContent, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
         }
     }
     
@@ -167,14 +196,59 @@ public class PaymentController {
             @RequestParam String fromDate,
             @RequestParam String toDate) {
         try {
-            LocalDate from = LocalDate.parse(fromDate);
-            LocalDate to = LocalDate.parse(toDate);
+            System.out.println("getPaymentHistory endpoint called: personId=" + personId + ", fromDate=" + fromDate + ", toDate=" + toDate);
+            
+            // Handle different date formats
+            LocalDate from = parseDate(fromDate);
+            LocalDate to = parseDate(toDate);
+            
+            System.out.println("Parsed dates: from=" + from + ", to=" + to);
+            
+            if (from == null || to == null) {
+                System.err.println("Invalid date format. fromDate=" + fromDate + ", toDate=" + toDate);
+                return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+            }
+            
+            if (from.isAfter(to)) {
+                System.err.println("From date is after to date. from=" + from + ", to=" + to);
+                return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+            }
+            
             Map<String, Object> history = paymentService.getPaymentHistoryByDateRange(personId, from, to);
+            System.out.println("History map returned with " + (history != null && history.get("payments") != null ? ((List<?>) history.get("payments")).size() : 0) + " payments");
             return new ResponseEntity<>(history, HttpStatus.OK);
         } catch (Exception e) {
+            System.err.println("Error in getPaymentHistory: " + e.getMessage());
             e.printStackTrace();
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+    
+    // Helper method to parse dates in multiple formats
+    private LocalDate parseDate(String dateStr) {
+        if (dateStr == null || dateStr.trim().isEmpty()) {
+            return null;
+        }
+        
+        // Try ISO format first (YYYY-MM-DD)
+        try {
+            return LocalDate.parse(dateStr.trim());
+        } catch (Exception e) {
+            // Try other common formats
+            try {
+                // Try DD/MM/YYYY or DD-MM-YYYY
+                String[] parts = dateStr.trim().split("[/-]");
+                if (parts.length == 3) {
+                    int day = Integer.parseInt(parts[0]);
+                    int month = Integer.parseInt(parts[1]);
+                    int year = Integer.parseInt(parts[2]);
+                    return LocalDate.of(year, month, day);
+                }
+            } catch (Exception e2) {
+                System.err.println("Failed to parse date: " + dateStr + ", error: " + e2.getMessage());
+            }
+        }
+        return null;
     }
     
     @GetMapping("/person/{personId}/history/pdf")

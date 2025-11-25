@@ -18,7 +18,7 @@ public class Person {
     @Enumerated(EnumType.STRING)
     private PersonType type;
     
-    @Column(nullable = false)
+    @Column
     private String street;
     
     @Column(name = "house_number")
@@ -27,13 +27,13 @@ public class Person {
     @Column(name = "nearby_location")
     private String nearbyLocation;
     
-    @Column(name = "mandal")
-    private String mandal;
-    
     @Column(name = "district")
     private String district;
     
-    @Column(nullable = false)
+    @Column(name = "city")
+    private String city;
+    
+    @Column
     private String state;
     
     @Column(name = "pin_code")
@@ -42,6 +42,24 @@ public class Person {
     @Column(nullable = false)
     private String country;
     
+    @Column(name = "phone_number")
+    private String phoneNumber;
+    
+    @Column(name = "alternative_phone_number")
+    private String alternativePhoneNumber;
+    
+    @Column(name = "photo_name")
+    private String photoName;
+    
+    @Column(name = "photo_path")
+    private String photoPath;
+    
+    @Column(name = "photo_content_type")
+    private String photoContentType;
+    
+    @Column(name = "deleted", nullable = false)
+    private Boolean deleted = false;
+    
     @OneToMany(mappedBy = "person", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Payment> payments;
     
@@ -49,14 +67,13 @@ public class Person {
     }
     
     public Person(String name, PersonType type, String street, String houseNumber, 
-                  String nearbyLocation, String mandal, String district, String state, 
+                  String nearbyLocation, String district, String state, 
                   String pinCode, String country) {
         this.name = name;
         this.type = type;
         this.street = street;
         this.houseNumber = houseNumber;
         this.nearbyLocation = nearbyLocation;
-        this.mandal = mandal;
         this.district = district;
         this.state = state;
         this.pinCode = pinCode;
@@ -136,14 +153,6 @@ public class Person {
         this.nearbyLocation = nearbyLocation;
     }
     
-    public String getMandal() {
-        return mandal;
-    }
-    
-    public void setMandal(String mandal) {
-        this.mandal = mandal;
-    }
-    
     public String getDistrict() {
         return district;
     }
@@ -152,12 +161,68 @@ public class Person {
         this.district = district;
     }
     
+    public String getCity() {
+        return city;
+    }
+    
+    public void setCity(String city) {
+        this.city = city;
+    }
+    
     public String getPinCode() {
         return pinCode;
     }
     
     public void setPinCode(String pinCode) {
         this.pinCode = pinCode;
+    }
+    
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+    
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+    
+    public String getAlternativePhoneNumber() {
+        return alternativePhoneNumber;
+    }
+    
+    public void setAlternativePhoneNumber(String alternativePhoneNumber) {
+        this.alternativePhoneNumber = alternativePhoneNumber;
+    }
+    
+    public String getPhotoName() {
+        return photoName;
+    }
+    
+    public void setPhotoName(String photoName) {
+        this.photoName = photoName;
+    }
+    
+    public String getPhotoPath() {
+        return photoPath;
+    }
+    
+    public void setPhotoPath(String photoPath) {
+        this.photoPath = photoPath;
+    }
+    
+    public String getPhotoContentType() {
+        return photoContentType;
+    }
+    
+    public void setPhotoContentType(String photoContentType) {
+        this.photoContentType = photoContentType;
+    }
+    
+    public Boolean getDeleted() {
+        return deleted;
+    }
+    
+    public void setDeleted(Boolean deleted) {
+        this.deleted = deleted;
     }
 }
 

@@ -12,20 +12,37 @@ async function loadPaymentSummary() {
     const summaryCards = document.getElementById('summaryCards');
     
     // Get person ID from URL
-    const pathParts = window.location.pathname.split('/');
+    const pathParts = window.location.pathname.split('/').filter(part => part !== '');
     const personId = pathParts[pathParts.length - 1];
+    
+    console.log('Current URL:', window.location.pathname);
+    console.log('Path parts:', pathParts);
+    console.log('Extracted person ID:', personId);
+    
+    if (!personId || isNaN(personId)) {
+        console.error('Invalid person ID:', personId);
+        if (loading) loading.style.display = 'none';
+        showAlert('Invalid person ID. Please check the URL.', 'error');
+        return;
+    }
     
     if (loading) loading.style.display = 'block';
     if (table) table.style.display = 'none';
     if (summaryCards) summaryCards.style.display = 'none';
     
     try {
+        console.log('Fetching payment summary from:', `/api/payments/person/${personId}/summary`);
         const response = await fetch(`/api/payments/person/${personId}/summary`);
+        console.log('Response status:', response.status, response.statusText);
+        
         if (!response.ok) {
-            throw new Error('Failed to load payment summary');
+            const errorText = await response.text();
+            console.error('Error response:', errorText);
+            throw new Error(`Failed to load payment summary: ${response.status} ${response.statusText}`);
         }
         
         const data = await response.json();
+        console.log('Payment summary data received:', data);
         
         if (loading) loading.style.display = 'none';
         
@@ -35,55 +52,118 @@ async function loadPaymentSummary() {
             personNameHeader.textContent = `Payment Summary - ${data.personName}`;
         }
         
+        // Check if data is valid
+        if (!data) {
+            console.error('Payment summary data is null or undefined');
+            if (loading) loading.style.display = 'none';
+            if (summaryCards) summaryCards.style.display = 'grid'; // Show cards even if no data
+            showAlert('No payment summary data received. Please try again.', 'error');
+            return;
+        }
+        
+        console.log('Updating summary cards with data:', {
+            personName: data.personName,
+            balance: data.balance,
+            goldBalance: data.goldBalance,
+            goldCount: data.goldCount,
+            paymentsCount: data.payments ? data.payments.length : 0,
+            fullData: data
+        });
+        
+        // Ensure helper functions are available
+        if (typeof formatCurrency === 'undefined') {
+            console.error('formatCurrency function is not defined!');
+            if (typeof window.formatCurrency === 'undefined') {
+                // Define it here as fallback
+                window.formatCurrency = function(amount) {
+                    return new Intl.NumberFormat('en-IN', {
+                        style: 'currency',
+                        currency: 'INR'
+                    }).format(amount || 0);
+                };
+            }
+        }
+        
         // Update summary cards
         if (summaryCards) {
             summaryCards.style.display = 'grid';
             
-            const totalCreditsEl = document.getElementById('totalCredits');
-            const creditCountEl = document.getElementById('creditCount');
-            const totalDebitsEl = document.getElementById('totalDebits');
-            const debitCountEl = document.getElementById('debitCount');
-            const balanceEl = document.getElementById('balance');
+            // Total Credits - Commented out
+            // const totalCreditsEl = document.getElementById('totalCredits');
+            // const creditCountEl = document.getElementById('creditCount');
+            // if (totalCreditsEl) {
+            //     totalCreditsEl.textContent = formatCurrency(data.totalCredits || 0);
+            // }
+            // if (creditCountEl) {
+            //     creditCountEl.textContent = `${data.creditCount} transaction${data.creditCount !== 1 ? 's' : ''}`;
+            // }
             
-            if (totalCreditsEl) {
-                totalCreditsEl.textContent = formatCurrency(data.totalCredits || 0);
-            }
-            if (creditCountEl) {
-                creditCountEl.textContent = `${data.creditCount} transaction${data.creditCount !== 1 ? 's' : ''}`;
-            }
-            if (totalDebitsEl) {
-                totalDebitsEl.textContent = formatCurrency(data.totalDebits || 0);
-            }
-            if (debitCountEl) {
-                debitCountEl.textContent = `${data.debitCount} transaction${data.debitCount !== 1 ? 's' : ''}`;
-            }
+            // Total Debits - Commented out
+            // const totalDebitsEl = document.getElementById('totalDebits');
+            // const debitCountEl = document.getElementById('debitCount');
+            // if (totalDebitsEl) {
+            //     totalDebitsEl.textContent = formatCurrency(data.totalDebits || 0);
+            // }
+            // if (debitCountEl) {
+            //     debitCountEl.textContent = `${data.debitCount} transaction${data.debitCount !== 1 ? 's' : ''}`;
+            // }
+            
+            const balanceEl = document.getElementById('balance');
             if (balanceEl) {
-                balanceEl.textContent = formatCurrency(data.balance || 0);
+                try {
+                    const balance = data.balance != null ? parseFloat(data.balance) : 0;
+                    balanceEl.textContent = formatCurrency(balance);
+                    console.log('Balance updated:', formatCurrency(balance));
+                } catch (e) {
+                    console.error('Error formatting balance:', e);
+                    balanceEl.textContent = formatCurrency(0);
+                }
+            } else {
+                console.warn('Balance element not found');
             }
             
             const goldBalanceEl = document.getElementById('goldBalance');
             if (goldBalanceEl) {
-                const goldBalance = data.goldBalance || 0;
-                goldBalanceEl.textContent = formatGramsValue(goldBalance);
+                try {
+                    const goldBalance = data.goldBalance != null ? parseFloat(data.goldBalance) : 0;
+                    goldBalanceEl.textContent = formatGramsValue(goldBalance);
+                    console.log('Gold balance updated:', formatGramsValue(goldBalance));
+                } catch (e) {
+                    console.error('Error formatting gold balance:', e);
+                    goldBalanceEl.textContent = '0.000';
+                }
+            } else {
+                console.warn('Gold balance element not found');
             }
             
             const goldCountEl = document.getElementById('goldCount');
             if (goldCountEl) {
-                const goldCount = data.goldCount || 0;
-                goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
+                try {
+                    const goldCount = data.goldCount != null ? parseInt(data.goldCount) : 0;
+                    goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
+                    console.log('Gold count updated:', goldCount);
+                } catch (e) {
+                    console.error('Error formatting gold count:', e);
+                    goldCountEl.textContent = '0 transactions';
+                }
+            } else {
+                console.warn('Gold count element not found');
             }
             
-            const silverBalanceEl = document.getElementById('silverBalance');
-            if (silverBalanceEl) {
-                const silverBalance = data.silverBalance || 0;
-                silverBalanceEl.textContent = formatGramsValue(silverBalance);
-            }
-            
-            const silverCountEl = document.getElementById('silverCount');
-            if (silverCountEl) {
-                const silverCount = data.silverCount || 0;
-                silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
-            }
+            // SILVER - Commented out
+            // const silverBalanceEl = document.getElementById('silverBalance');
+            // if (silverBalanceEl) {
+            //     const silverBalance = data.silverBalance || 0;
+            //     silverBalanceEl.textContent = formatGramsValue(silverBalance);
+            // }
+            // 
+            // const silverCountEl = document.getElementById('silverCount');
+            // if (silverCountEl) {
+            //     const silverCount = data.silverCount || 0;
+            //     silverCountEl.textContent = `${silverCount} transaction${silverCount !== 1 ? 's' : ''}`;
+            // }
+        } else {
+            console.warn('Summary cards element not found');
         }
         
         // Render payments table
@@ -92,11 +172,12 @@ async function loadPaymentSummary() {
             // Debug: log first payment to check structure
             if (data.payments.length > 0) {
                 console.log('Sample payment data:', data.payments[0]);
+                console.log('Receipt files in payment:', data.payments[0].receiptFiles);
             }
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -125,26 +206,63 @@ function renderPaymentsTable(payments) {
         // Handle grams
         const grams = payment.grams;
         const gramsDisplay = (grams != null && grams > 0) ? formatGrams(grams) : 'N/A';
-        // Handle itemImageName - check both itemImageName and item_image_name for compatibility
-        const itemImageName = payment.itemImageName || payment.item_image_name;
-        let itemImage = 'N/A';
-        if (itemImageName && itemImageName.trim() !== '') {
-            itemImage = `<img src="/api/payments/${payment.id}/item-image" alt="${itemType}" style="max-width: 100px; max-height: 100px; cursor: pointer; border: 1px solid #ddd; border-radius: 4px;" onclick="window.open(this.src, '_blank')" onerror="this.onerror=null; this.parentElement.innerHTML='N/A';">`;
+        // Item Image - Commented out
+        // const itemImageName = payment.itemImageName || payment.item_image_name;
+        // let itemImage = 'N/A';
+        // if (itemImageName && itemImageName.trim() !== '') {
+        //     itemImage = `<img src="/api/payments/${payment.id}/item-image" alt="${itemType}" style="max-width: 100px; max-height: 100px; cursor: pointer; border: 1px solid #ddd; border-radius: 4px;" onclick="window.open(this.src, '_blank')" onerror="this.onerror=null; this.parentElement.innerHTML='N/A';">`;
+        // }
+        
+        // Handle receipt files - show download links separated by commas
+        let uploadedFile = 'N/A';
+        console.log('Payment ID:', payment.id, 'Receipt Files:', payment.receiptFiles, 'Full payment:', payment);
+        
+        // Check for receiptFiles in various possible formats
+        let receiptFilesArray = null;
+        if (payment.receiptFiles && Array.isArray(payment.receiptFiles) && payment.receiptFiles.length > 0) {
+            receiptFilesArray = payment.receiptFiles;
+        } else if (payment.receipt_files && Array.isArray(payment.receipt_files) && payment.receipt_files.length > 0) {
+            receiptFilesArray = payment.receipt_files;
         }
-        const uploadedFile = payment.fileName ? 
-            `<a href="#" class="file-link" onclick="downloadPaymentFile(${payment.id})">${payment.fileName}</a>` : 
-            'N/A';
+        
+        if (receiptFilesArray && receiptFilesArray.length > 0) {
+            console.log('Processing receipt files:', receiptFilesArray);
+            const receiptFileLinks = receiptFilesArray
+                .filter(rf => rf != null && (rf.fileName || rf.file_name)) // Filter out null entries and entries without file names
+                .map((rf, index) => {
+                    const fileName = (rf.fileName || rf.file_name || 'File').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const fileId = rf.id || rf.receiptFileId || rf.receipt_file_id;
+                    console.log('Receipt file:', fileName, 'ID:', fileId);
+                    if (fileId) {
+                        return `<a href="#" class="file-link" onclick="downloadReceiptFile(${fileId}, event); return false;" style="color: #3498db; text-decoration: underline; cursor: pointer; white-space: nowrap;">${fileName}</a>`;
+                    }
+                    return fileName;
+                })
+                .filter(link => link && link.trim() !== '');
+            
+            console.log('Receipt file links:', receiptFileLinks);
+            if (receiptFileLinks.length > 0) {
+                uploadedFile = receiptFileLinks.join(', ');
+            } else {
+                console.warn('No valid receipt file links generated');
+            }
+        } else if (payment.fileName) {
+            // Fallback to old single file if receiptFiles not available
+            const fileName = payment.fileName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            uploadedFile = `<a href="#" class="file-link" onclick="downloadPaymentFile(${payment.id}, event); return false;" style="color: #3498db; text-decoration: underline; cursor: pointer;">${fileName}</a>`;
+        }
+        
+        console.log('Final uploadedFile value:', uploadedFile);
         
         return `
             <tr>
-                <td>${paymentId}</td>
+                <td style="text-align: center;">${paymentId}</td>
                 <td>${paymentDate}</td>
-                <td>${paymentType}</td>
-                <td>${amount}</td>
-                <td>${itemType}</td>
-                <td>${gramsDisplay}</td>
-                <td>${itemImage}</td>
-                <td>${uploadedFile}</td>
+                <td style="text-align: center;">${paymentType}</td>
+                <td style="text-align: right;">${amount}</td>
+                <td style="text-align: center;">${itemType}</td>
+                <td style="text-align: right;">${gramsDisplay}</td>
+                <td style="word-wrap: break-word; max-width: 300px;">${uploadedFile}</td>
             </tr>
         `;
     }).join('');
@@ -168,8 +286,49 @@ function formatGrams(grams) {
     }).format(grams) + ' grams';
 }
 
-// Download payment file
-async function downloadPaymentFile(paymentId) {
+// Download receipt file
+async function downloadReceiptFile(receiptFileId, event) {
+    if (event) {
+        event.preventDefault();
+    }
+    try {
+        const response = await fetch(`/api/payments/receipt-files/${receiptFileId}`);
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const contentDisposition = response.headers.get('Content-Disposition');
+            let filename = 'receipt.pdf';
+            if (contentDisposition) {
+                const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                if (filenameMatch && filenameMatch[1]) {
+                    filename = filenameMatch[1].replace(/['"]/g, '').trim();
+                    // Remove trailing underscore if present
+                    if (filename.endsWith('_')) {
+                        filename = filename.slice(0, -1);
+                    }
+                }
+            }
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } else {
+            showAlert('File not found.', 'error');
+        }
+    } catch (error) {
+        console.error('Error downloading file:', error);
+        showAlert('Error downloading file. Please try again.', 'error');
+    }
+}
+
+// Download payment file (legacy - for old single file)
+async function downloadPaymentFile(paymentId, event) {
+    if (event) {
+        event.preventDefault();
+    }
     try {
         const response = await fetch(`/api/payments/${paymentId}/file`);
         if (response.ok) {

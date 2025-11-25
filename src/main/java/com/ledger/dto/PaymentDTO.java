@@ -3,6 +3,7 @@ package com.ledger.dto;
 import com.ledger.entity.PaymentType;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class PaymentDTO {
     private Long id;
@@ -16,6 +17,8 @@ public class PaymentDTO {
     private String itemType;
     private String itemImageName;
     private BigDecimal grams;
+    private List<ReceiptFileDTO> receiptFiles;
+    private String phoneNumber;
     
     public PaymentDTO() {
     }
@@ -107,6 +110,22 @@ public class PaymentDTO {
     
     public void setGrams(BigDecimal grams) {
         this.grams = grams;
+    }
+    
+    public List<ReceiptFileDTO> getReceiptFiles() {
+        return receiptFiles;
+    }
+    
+    public void setReceiptFiles(List<ReceiptFileDTO> receiptFiles) {
+        this.receiptFiles = receiptFiles;
+    }
+    
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+    
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
     }
 }
 

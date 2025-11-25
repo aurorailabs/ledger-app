@@ -6,6 +6,8 @@ let totalElements = 0;
 let allPersonsData = []; // Store all persons for filtering
 let searchTimeout = null;
 let currentSearchTerm = '';
+let currentCitySearch = '';
+let currentPhoneSearch = '';
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
@@ -14,10 +16,11 @@ document.addEventListener('DOMContentLoaded', function() {
     // Load data based on current page
     const path = window.location.pathname;
     if (path === '/' || path === '/index.html') {
-        loadPersons();
+        loadPersons(); // Load all persons initially
         initializeSearch();
     } else if (path === '/add-person') {
         loadStates();
+        loadCities();
     } else if (path === '/add-payment') {
         loadPersonsForDropdown();
         initializeItemTypeHandler();
@@ -71,8 +74,8 @@ function showAlert(message, type = 'success') {
     }, 5000);
 }
 
-// Load persons for home page
-async function loadPersons(searchTerm = '') {
+// Load persons for home page with filters
+async function loadPersons(nameSearch = '', citySearch = '', phoneSearch = '') {
     const loading = document.getElementById('loading');
     const table = document.getElementById('personsTable');
     const tableBody = document.getElementById('personsTableBody');
@@ -83,12 +86,23 @@ async function loadPersons(searchTerm = '') {
     if (paginationContainer) paginationContainer.style.display = 'none';
     
     try {
-        let url;
-        if (searchTerm && searchTerm.trim() !== '') {
-            url = `/api/persons/search/summaries?q=${encodeURIComponent(searchTerm)}&page=${currentPage}&size=${pageSize}`;
-        } else {
-            url = `/api/persons/summaries?page=${currentPage}&size=${pageSize}`;
+        // Build query parameters
+        const params = new URLSearchParams();
+        params.append('page', currentPage);
+        params.append('size', pageSize);
+        
+        if (nameSearch && nameSearch.trim() !== '') {
+            params.append('name', nameSearch.trim());
         }
+        if (citySearch && citySearch.trim() !== '') {
+            params.append('city', citySearch.trim());
+        }
+        if (phoneSearch && phoneSearch.trim() !== '') {
+            params.append('phone', phoneSearch.trim());
+        }
+        
+        const url = `/api/persons/summaries/filter?${params.toString()}`;
+        console.log('Loading persons with filters:', { nameSearch, citySearch, phoneSearch, url });
         
         const response = await fetch(url);
         const data = await response.json();
@@ -109,8 +123,13 @@ async function loadPersons(searchTerm = '') {
             updatePaginationInfo();
         } else {
             if (tableBody) {
-                const message = searchTerm ? `No persons found matching "${searchTerm}"` : 'No persons found. Add a person to get started.';
-                tableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 40px;">${message}</td></tr>`;
+                const hasFilters = (nameSearch && nameSearch.trim() !== '') || 
+                                  (citySearch && citySearch.trim() !== '') || 
+                                  (phoneSearch && phoneSearch.trim() !== '');
+                const message = hasFilters 
+                    ? 'No persons found matching the search criteria.' 
+                    : 'No persons found. Add a person to get started.';
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
             }
         }
@@ -127,18 +146,33 @@ function renderPersonsTable(persons) {
     if (!tableBody) return;
     
     tableBody.innerHTML = persons.map(person => {
+        const personNameLink = `<a href="/person/${person.personId}" class="person-name-link">${person.personName || 'N/A'}</a>`;
+        const city = person.city || 'N/A';
         const personType = person.personType || 'N/A';
+        const phoneNumber = person.phoneNumber || 'N/A';
         const amount = person.amount ? formatCurrency(person.amount) : '₹0.00';
-        const personNameLink = `<a href="/person/${person.personId}" class="person-name-link">${person.personName}</a>`;
+        const goldBalance = person.goldBalance != null ? formatGramsValue(person.goldBalance) : '0.000';
         
         return `
             <tr>
                 <td>${personNameLink}</td>
-                <td>${personType}</td>
-                <td>${amount}</td>
+                <td>${city}</td>
+                <td style="text-align: center;">${personType}</td>
+                <td>${phoneNumber}</td>
+                <td style="text-align: right;">${amount}</td>
+                <td style="text-align: right;">${goldBalance}</td>
             </tr>
         `;
     }).join('');
+}
+
+// Format grams value (without "grams" text)
+function formatGramsValue(grams) {
+    if (grams == null || isNaN(grams)) return '0.000';
+    return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    }).format(grams);
 }
 
 // Format currency
@@ -178,14 +212,14 @@ function formatDate(dateString) {
 function loadPreviousPage() {
     if (currentPage > 0) {
         currentPage--;
-        loadPersons(currentSearchTerm);
+        loadPersons(currentSearchTerm, currentCitySearch, currentPhoneSearch);
     }
 }
 
 function loadNextPage() {
     if (currentPage < totalPages - 1) {
         currentPage++;
-        loadPersons(currentSearchTerm);
+        loadPersons(currentSearchTerm, currentCitySearch, currentPhoneSearch);
     }
 }
 
@@ -216,24 +250,53 @@ function updatePaginationInfo() {
     
     if (pageSizeSelect) {
         pageSizeSelect.value = pageSize;
-        pageSizeSelect.addEventListener('change', function(e) {
+        // Remove existing event listeners by cloning
+        const newSelect = pageSizeSelect.cloneNode(true);
+        pageSizeSelect.parentNode.replaceChild(newSelect, pageSizeSelect);
+        newSelect.addEventListener('change', function(e) {
             pageSize = parseInt(e.target.value);
             currentPage = 0;
-            loadPersons(currentSearchTerm);
+            loadPersons(currentSearchTerm, currentCitySearch, currentPhoneSearch);
         });
     }
 }
 
 // Initialize search functionality
 function initializeSearch() {
-    const searchInput = document.getElementById('personSearch');
+    const nameSearchInput = document.getElementById('personSearch');
+    const citySearchInput = document.getElementById('citySearch');
+    const phoneSearchInput = document.getElementById('phoneSearch');
     const suggestionsDiv = document.getElementById('searchSuggestions');
     const clearBtn = document.getElementById('clearSearch');
     
-    if (!searchInput || !suggestionsDiv) return;
+    if (!nameSearchInput) return;
     
-    // Handle input typing with debounce
-    searchInput.addEventListener('input', function() {
+    // Function to perform search with all filters
+    const performFilteredSearch = () => {
+        const nameSearch = nameSearchInput.value.trim();
+        const citySearch = citySearchInput ? citySearchInput.value.trim() : '';
+        const phoneSearch = phoneSearchInput ? phoneSearchInput.value.trim() : '';
+        
+        // Show/hide clear button
+        if (clearBtn) {
+            const hasAnyFilter = nameSearch || citySearch || phoneSearch;
+            clearBtn.style.display = hasAnyFilter ? 'block' : 'none';
+        }
+        
+        // Update current search terms
+        currentSearchTerm = nameSearch;
+        currentCitySearch = citySearch;
+        currentPhoneSearch = phoneSearch;
+        
+        // Reset to first page when filtering
+        currentPage = 0;
+        
+        // Perform search
+        loadPersons(nameSearch, citySearch, phoneSearch);
+    };
+    
+    // Handle name input typing with debounce (for suggestions)
+    nameSearchInput.addEventListener('input', function() {
         const searchTerm = this.value.trim();
         
         // Clear previous timeout
@@ -241,41 +304,58 @@ function initializeSearch() {
             clearTimeout(searchTimeout);
         }
         
-        // Show/hide clear button
-        if (clearBtn) {
-            clearBtn.style.display = searchTerm ? 'block' : 'none';
-        }
-        
         if (searchTerm.length >= 1) {
-            // Debounce: wait 300ms before searching
+            // Debounce: wait 300ms before showing suggestions
             searchTimeout = setTimeout(() => {
                 searchPersonNames(searchTerm);
             }, 300);
         } else {
-            // Clear suggestions and reset to all persons
-            suggestionsDiv.innerHTML = '';
-            suggestionsDiv.style.display = 'none';
-            currentSearchTerm = '';
-            currentPage = 0;
-            loadPersons();
+            // Clear suggestions
+            if (suggestionsDiv) {
+                suggestionsDiv.innerHTML = '';
+                suggestionsDiv.style.display = 'none';
+            }
         }
+        
+        // Perform filtered search with debounce
+        if (searchTimeout) {
+            clearTimeout(searchTimeout);
+        }
+        searchTimeout = setTimeout(performFilteredSearch, 500);
     });
+    
+    // Handle city input with debounce
+    if (citySearchInput) {
+        citySearchInput.addEventListener('input', function() {
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+            }
+            searchTimeout = setTimeout(performFilteredSearch, 500);
+        });
+    }
+    
+    // Handle phone input with debounce
+    if (phoneSearchInput) {
+        phoneSearchInput.addEventListener('input', function() {
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+            }
+            searchTimeout = setTimeout(performFilteredSearch, 500);
+        });
+    }
     
     // Handle clicking outside to close suggestions
     document.addEventListener('click', function(event) {
-        if (!searchInput.contains(event.target) && !suggestionsDiv.contains(event.target)) {
+        if (suggestionsDiv && !nameSearchInput.contains(event.target) && !suggestionsDiv.contains(event.target)) {
             suggestionsDiv.style.display = 'none';
         }
     });
     
-    // Handle Enter key
-    searchInput.addEventListener('keydown', function(e) {
+    // Handle Enter key on name search
+    nameSearchInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
             e.preventDefault();
-            const searchTerm = this.value.trim();
-            if (searchTerm) {
-                performSearch(searchTerm);
-            }
+            performFilteredSearch();
         }
     });
 }
@@ -330,17 +410,25 @@ function selectSuggestion(personName) {
 function performSearch(searchTerm) {
     currentSearchTerm = searchTerm;
     currentPage = 0;
-    loadPersons(searchTerm);
+    loadPersons(searchTerm, currentCitySearch, currentPhoneSearch);
 }
 
 // Clear search
 function clearSearch() {
-    const searchInput = document.getElementById('personSearch');
+    const nameSearchInput = document.getElementById('personSearch');
+    const citySearchInput = document.getElementById('citySearch');
+    const phoneSearchInput = document.getElementById('phoneSearch');
     const suggestionsDiv = document.getElementById('searchSuggestions');
     const clearBtn = document.getElementById('clearSearch');
     
-    if (searchInput) {
-        searchInput.value = '';
+    if (nameSearchInput) {
+        nameSearchInput.value = '';
+    }
+    if (citySearchInput) {
+        citySearchInput.value = '';
+    }
+    if (phoneSearchInput) {
+        phoneSearchInput.value = '';
     }
     if (suggestionsDiv) {
         suggestionsDiv.innerHTML = '';
@@ -351,8 +439,10 @@ function clearSearch() {
     }
     
     currentSearchTerm = '';
+    currentCitySearch = '';
+    currentPhoneSearch = '';
     currentPage = 0;
-    loadPersons();
+    loadPersons(); // Load all persons
 }
 
 // Load persons for dropdown in add payment form
@@ -432,37 +522,152 @@ async function loadDistrictsByState(state) {
     }
 }
 
+// Load cities for dropdown
+async function loadCities() {
+    const citySelect = document.getElementById('city');
+    if (!citySelect) return;
+    
+    try {
+        const response = await fetch('/api/cities');
+        const cities = await response.json();
+        
+        citySelect.innerHTML = '<option value="">Select City</option>';
+        if (cities && cities.length > 0) {
+            cities.forEach(city => {
+                const option = document.createElement('option');
+                option.value = city;
+                option.textContent = city;
+                citySelect.appendChild(option);
+            });
+        }
+    } catch (error) {
+        console.error('Error loading cities:', error);
+    }
+}
+
+// Show add city input
+function showAddCityInput() {
+    const citySelect = document.getElementById('city');
+    const newCityInput = document.getElementById('newCityInput');
+    const addCityBtn = document.getElementById('addCityBtn');
+    const saveCityBtn = document.getElementById('saveCityBtn');
+    const cancelCityBtn = document.getElementById('cancelCityBtn');
+    
+    if (citySelect && newCityInput && addCityBtn && saveCityBtn && cancelCityBtn) {
+        citySelect.style.display = 'none';
+        newCityInput.style.display = 'block';
+        addCityBtn.style.display = 'none';
+        saveCityBtn.style.display = 'inline-block';
+        cancelCityBtn.style.display = 'inline-block';
+        newCityInput.focus();
+    }
+}
+
+// Cancel adding city
+function cancelAddCity() {
+    const citySelect = document.getElementById('city');
+    const newCityInput = document.getElementById('newCityInput');
+    const addCityBtn = document.getElementById('addCityBtn');
+    const saveCityBtn = document.getElementById('saveCityBtn');
+    const cancelCityBtn = document.getElementById('cancelCityBtn');
+    
+    if (citySelect && newCityInput && addCityBtn && saveCityBtn && cancelCityBtn) {
+        citySelect.style.display = 'block';
+        newCityInput.style.display = 'none';
+        newCityInput.value = '';
+        addCityBtn.style.display = 'inline-block';
+        saveCityBtn.style.display = 'none';
+        cancelCityBtn.style.display = 'none';
+    }
+}
+
+// Save new city
+async function saveNewCity() {
+    const newCityInput = document.getElementById('newCityInput');
+    const citySelect = document.getElementById('city');
+    
+    if (!newCityInput || !citySelect) return;
+    
+    const cityName = newCityInput.value.trim();
+    
+    if (!cityName) {
+        showAlert('Please enter a city name', 'error');
+        newCityInput.focus();
+        return;
+    }
+    
+    try {
+        const formData = new FormData();
+        formData.append('name', cityName);
+        
+        const response = await fetch('/api/cities', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            // Add the new city to the dropdown
+            const option = document.createElement('option');
+            option.value = result.cityName;
+            option.textContent = result.cityName;
+            option.selected = true;
+            citySelect.appendChild(option);
+            
+            // Reset the add city UI
+            cancelAddCity();
+            
+            showAlert('City added successfully!', 'success');
+        } else {
+            showAlert(result.message || 'Error adding city. Please try again.', 'error');
+            newCityInput.focus();
+        }
+    } catch (error) {
+        console.error('Error saving city:', error);
+        showAlert('Error adding city. Please try again.', 'error');
+        newCityInput.focus();
+    }
+}
+
 // Submit person form
 async function submitPersonForm(event) {
     event.preventDefault();
     
-    const formData = {
-        name: document.getElementById('name').value,
-        type: document.getElementById('type').value,
-        street: document.getElementById('street').value,
-        houseNumber: document.getElementById('houseNumber').value,
-        nearbyLocation: document.getElementById('nearbyLocation').value,
-        mandal: document.getElementById('mandal').value,
-        district: document.getElementById('district').value,
-        state: document.getElementById('state').value,
-        pinCode: document.getElementById('pinCode').value,
-        country: document.getElementById('country').value
-    };
+    const formData = new FormData();
+    formData.append('name', document.getElementById('name').value);
+    formData.append('type', document.getElementById('type').value);
+    formData.append('street', document.getElementById('street').value);
+    formData.append('houseNumber', document.getElementById('houseNumber').value);
+    formData.append('nearbyLocation', document.getElementById('nearbyLocation').value);
+    formData.append('district', document.getElementById('district').value);
+    const citySelect = document.getElementById('city');
+    if (citySelect && citySelect.value) {
+        formData.append('city', citySelect.value);
+    }
+    formData.append('state', document.getElementById('state').value);
+    formData.append('pinCode', document.getElementById('pinCode').value);
+    formData.append('country', document.getElementById('country').value);
+    formData.append('phoneNumber', document.getElementById('phoneNumber').value);
+    formData.append('alternativePhoneNumber', document.getElementById('alternativePhoneNumber').value);
+    
+    // Append photo if selected
+    const photoInput = document.getElementById('photo');
+    if (photoInput && photoInput.files && photoInput.files.length > 0) {
+        formData.append('photo', photoInput.files[0]);
+    }
     
     try {
         const response = await fetch('/api/persons', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(formData)
+            body: formData
         });
         
         if (response.ok) {
             showAlert('Person added successfully!', 'success');
             document.getElementById('personForm').reset();
             setTimeout(() => {
-                window.location.href = '/';
+                window.location.href = '/persons';
             }, 1500);
         } else {
             showAlert('Error adding person. Please try again.', 'error');
@@ -481,7 +686,8 @@ function toggleGramsField() {
     
     if (itemTypeSelect && gramsGroup && gramsInput) {
         const itemType = itemTypeSelect.value;
-        if (itemType === 'GOLD' || itemType === 'SILVER') {
+        // SILVER - Commented out, only GOLD now
+        if (itemType === 'GOLD') { // || itemType === 'SILVER') {
             gramsGroup.style.display = 'block';
             gramsInput.required = true;
         } else {
@@ -520,7 +726,8 @@ async function submitPaymentForm(event) {
     }
     
     // Validate grams if GOLD or SILVER is selected
-    if (itemTypeValue === 'GOLD' || itemTypeValue === 'SILVER') {
+    // SILVER - Commented out, only GOLD now
+    if (itemTypeValue === 'GOLD') { // || itemTypeValue === 'SILVER') {
         const gramsInput = document.getElementById('grams');
         if (!gramsInput || !gramsInput.value || parseFloat(gramsInput.value) <= 0) {
             showAlert('Please enter grams for ' + itemTypeValue, 'error');
@@ -541,7 +748,8 @@ async function submitPaymentForm(event) {
     console.log('✓ FormData itemType appended: "' + itemTypeValue + '"');
     
     // Append grams if GOLD or SILVER is selected
-    if (itemTypeValue === 'GOLD' || itemTypeValue === 'SILVER') {
+    // SILVER - Commented out, only GOLD now
+    if (itemTypeValue === 'GOLD') { // || itemTypeValue === 'SILVER') {
         const gramsInput = document.getElementById('grams');
         if (gramsInput && gramsInput.value) {
             formData.append('grams', gramsInput.value);
@@ -549,20 +757,29 @@ async function submitPaymentForm(event) {
         }
     }
     
-    // Append itemImage if selected
-    const itemImageInput = document.getElementById('itemImage');
-    console.log('Item Image input element:', itemImageInput);
-    if (itemImageInput && itemImageInput.files && itemImageInput.files.length > 0) {
-        console.log('Item Image file selected:', itemImageInput.files[0].name);
-        console.log('Item Image file size:', itemImageInput.files[0].size);
-        formData.append('itemImage', itemImageInput.files[0]);
-    } else {
-        console.log('No item image selected or file input not found');
-    }
+    // Handle multiple receipt files (if files are selected, must be 2-5; all files are optional)
+    const receiptFilesInput = document.getElementById('receiptFiles');
+    const fileCount = selectedReceiptFiles.length;
     
-    const fileInput = document.getElementById('file');
-    if (fileInput.files.length > 0) {
-        formData.append('file', fileInput.files[0]);
+    if (fileCount > 0) {
+        // Validate file count: if files are selected, must be between 2 and 5
+        if (fileCount < 2) {
+            showAlert('If uploading receipt files, please select at least 2 files (or leave empty - all files are optional).', 'error');
+            if (receiptFilesInput) receiptFilesInput.focus();
+            return false;
+        }
+        
+        if (fileCount > 5) {
+            showAlert('Maximum 5 receipt files allowed. Please select 2 to 5 files, or leave empty.', 'error');
+            if (receiptFilesInput) receiptFilesInput.focus();
+            return false;
+        }
+        
+        // Append all receipt files from the global array
+        selectedReceiptFiles.forEach(file => {
+            formData.append('receiptFiles', file);
+        });
+        console.log('Receipt files appended: ' + fileCount);
     }
     
     // Debug: Log all form data keys
@@ -629,6 +846,146 @@ async function downloadFile(personId) {
     } catch (error) {
         console.error('Error downloading file:', error);
         showAlert('Error downloading file. Please try again.', 'error');
+    }
+}
+
+// Store selected files globally to manage removal
+let selectedReceiptFiles = [];
+
+// Update file list display for receipt files
+function updateFileList() {
+    const receiptFilesInput = document.getElementById('receiptFiles');
+    const fileListDiv = document.getElementById('fileList');
+    
+    if (!receiptFilesInput || !fileListDiv) return;
+    
+    // Get newly selected files
+    const newFiles = Array.from(receiptFilesInput.files);
+    
+    if (newFiles.length === 0) {
+        // If no new files, just refresh the display with existing files
+        renderFileList();
+        return;
+    }
+    
+    // Check total count after adding new files
+    const totalCount = selectedReceiptFiles.length + newFiles.length;
+    
+    if (totalCount > 5) {
+        showAlert('Maximum 5 files allowed. Please remove some files first.', 'error');
+        // Clear the input
+        receiptFilesInput.value = '';
+        renderFileList();
+        return;
+    }
+    
+    // Add new files to existing list (avoid duplicates by checking name and size)
+    newFiles.forEach(newFile => {
+        const isDuplicate = selectedReceiptFiles.some(existingFile => 
+            existingFile.name === newFile.name && existingFile.size === newFile.size
+        );
+        if (!isDuplicate) {
+            selectedReceiptFiles.push(newFile);
+        }
+    });
+    
+    // Update the file input to reflect all selected files
+    const dataTransfer = new DataTransfer();
+    selectedReceiptFiles.forEach(file => {
+        dataTransfer.items.add(file);
+    });
+    receiptFilesInput.files = dataTransfer.files;
+    
+    // Clear the input field display (but keep files in our array)
+    receiptFilesInput.value = '';
+    
+    // Render the updated file list
+    renderFileList();
+}
+
+// Render the file list display
+function renderFileList() {
+    const fileListDiv = document.getElementById('fileList');
+    if (!fileListDiv) return;
+    
+    if (selectedReceiptFiles.length === 0) {
+        fileListDiv.innerHTML = '';
+        return;
+    }
+    
+    // Show warning if needed
+    let warningMessage = '';
+    if (selectedReceiptFiles.length > 5) {
+        warningMessage = '<div style="color: #e74c3c; margin-bottom: 10px; padding: 8px; background: #ffe6e6; border-radius: 4px;">⚠ Maximum 5 files allowed. Please remove extra files.</div>';
+    } else if (selectedReceiptFiles.length > 0 && selectedReceiptFiles.length < 2) {
+        warningMessage = '<div style="color: #f39c12; margin-bottom: 10px; padding: 8px; background: #fff3cd; border-radius: 4px;">ℹ If uploading files, please select at least 2 files (or leave empty - all files are optional).</div>';
+    }
+    
+    // Display files with remove buttons
+    const fileList = selectedReceiptFiles.map((file, index) => {
+        // Escape file name to prevent XSS
+        const fileName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<div id="file-item-${index}" style="margin: 8px 0; padding: 10px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="flex: 1; color: #333; font-weight: 500;">${fileName}</span>
+            <span style="color: #666; margin: 0 10px; font-size: 12px;">(${(file.size / 1024).toFixed(2)} KB)</span>
+            <button type="button" onclick="removeFile(${index})" style="background: #e74c3c; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;">Remove</button>
+        </div>`;
+    }).join('');
+    
+    fileListDiv.innerHTML = warningMessage + fileList;
+}
+
+// Remove file from the list
+function removeFile(index) {
+    if (index < 0 || index >= selectedReceiptFiles.length) return;
+    
+    // Remove file from array
+    selectedReceiptFiles.splice(index, 1);
+    
+    // Update the file input to reflect remaining files
+    const receiptFilesInput = document.getElementById('receiptFiles');
+    if (receiptFilesInput) {
+        const dataTransfer = new DataTransfer();
+        selectedReceiptFiles.forEach(file => {
+            dataTransfer.items.add(file);
+        });
+        receiptFilesInput.files = dataTransfer.files;
+        // Clear the input display
+        receiptFilesInput.value = '';
+    }
+    
+    // Re-render the file list
+    renderFileList();
+}
+
+// Preview photo when file is selected
+function previewPhoto(event) {
+    const file = event.target.files[0];
+    const photoPreview = document.getElementById('photoPreview');
+    const photoPlaceholder = document.getElementById('photoPlaceholder');
+    
+    if (file) {
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            if (photoPreview) {
+                photoPreview.src = e.target.result;
+                photoPreview.style.display = 'block';
+            }
+            if (photoPlaceholder) {
+                photoPlaceholder.style.display = 'none';
+            }
+        };
+        
+        reader.readAsDataURL(file);
+    } else {
+        if (photoPreview) {
+            photoPreview.style.display = 'none';
+            photoPreview.src = '';
+        }
+        if (photoPlaceholder) {
+            photoPlaceholder.style.display = 'block';
+        }
     }
 }
 

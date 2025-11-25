@@ -13,7 +13,7 @@
             <button class="sidebar-toggle" id="sidebarToggle" title="Hide menu">&gt;</button>
             <ul class="sidebar-menu">
                 <li><a href="/">Home</a></li>
-                <li><a href="/add-person">Add Person</a></li>
+                <li><a href="/persons">Persons</a></li>
                 <li><a href="/add-payment">Add Payment</a></li>
                 <li><a href="/download-history" class="active">Download History</a></li>
             </ul>
@@ -67,16 +67,18 @@
             <div id="resultsSection" style="display: none;">
                 <!-- Summary Cards -->
                 <div class="summary-cards" id="summaryCards">
-                    <div class="summary-card">
+                    <!-- Total Credits - Commented out -->
+                    <!-- <div class="summary-card">
                         <h3>Total Credits</h3>
                         <p class="summary-value" id="totalCredits">₹0.00</p>
                         <p class="summary-count" id="creditCount">0 transactions</p>
-                    </div>
-                    <div class="summary-card">
+                    </div> -->
+                    <!-- Total Debits - Commented out -->
+                    <!-- <div class="summary-card">
                         <h3>Total Debits</h3>
                         <p class="summary-value" id="totalDebits">₹0.00</p>
                         <p class="summary-count" id="debitCount">0 transactions</p>
-                    </div>
+                    </div> -->
                     <div class="summary-card highlight">
                         <h3>Balance</h3>
                         <p class="summary-value" id="balance">₹0.00</p>
@@ -86,11 +88,12 @@
                         <p class="summary-value" id="goldBalance">0.000</p>
                         <p class="summary-count" id="goldCount">0 transactions</p>
                     </div>
-                    <div class="summary-card">
+                    <!-- SILVER - Commented out -->
+                    <!-- <div class="summary-card">
                         <h3>Silver Balance (grams)</h3>
                         <p class="summary-value" id="silverBalance">0.000</p>
                         <p class="summary-count" id="silverCount">0 transactions</p>
-                    </div>
+                    </div> -->
                 </div>
 
                 <div class="table-container">
@@ -102,14 +105,13 @@
                     <table id="paymentsTable" style="display: none;">
                         <thead>
                             <tr>
-                                <th>ID</th>
+                                <th style="text-align: center;">ID</th>
+                                <th>Name</th>
+                                <th>Phone Number</th>
                                 <th>Date & Time</th>
-                                <th>Payment Type</th>
-                                <th>Amount</th>
-                                <th>Item Type</th>
-                                <th>Grams</th>
-                                <th>Item Image</th>
-                                <th>Uploaded File</th>
+                                <th style="text-align: center;">Payment Type</th>
+                                <th style="text-align: right;">Amount</th>
+                                <th style="text-align: right;">Gold (grams)</th>
                             </tr>
                         </thead>
                         <tbody id="paymentsTableBody">

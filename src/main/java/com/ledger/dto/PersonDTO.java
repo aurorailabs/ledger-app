@@ -9,17 +9,20 @@ public class PersonDTO {
     private String street;
     private String houseNumber;
     private String nearbyLocation;
-    private String mandal;
     private String district;
+    private String city;
     private String state;
     private String pinCode;
     private String country;
+    private String phoneNumber;
+    private String alternativePhoneNumber;
+    private String photoName;
     
     public PersonDTO() {
     }
     
     public PersonDTO(Long id, String name, PersonType type, String street, String houseNumber,
-                     String nearbyLocation, String mandal, String district, String state,
+                     String nearbyLocation, String district, String city, String state,
                      String pinCode, String country) {
         this.id = id;
         this.name = name;
@@ -27,8 +30,8 @@ public class PersonDTO {
         this.street = street;
         this.houseNumber = houseNumber;
         this.nearbyLocation = nearbyLocation;
-        this.mandal = mandal;
         this.district = district;
+        this.city = city;
         this.state = state;
         this.pinCode = pinCode;
         this.country = country;
@@ -99,14 +102,6 @@ public class PersonDTO {
         this.nearbyLocation = nearbyLocation;
     }
     
-    public String getMandal() {
-        return mandal;
-    }
-    
-    public void setMandal(String mandal) {
-        this.mandal = mandal;
-    }
-    
     public String getDistrict() {
         return district;
     }
@@ -115,12 +110,44 @@ public class PersonDTO {
         this.district = district;
     }
     
+    public String getCity() {
+        return city;
+    }
+    
+    public void setCity(String city) {
+        this.city = city;
+    }
+    
     public String getPinCode() {
         return pinCode;
     }
     
     public void setPinCode(String pinCode) {
         this.pinCode = pinCode;
+    }
+    
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+    
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+    
+    public String getAlternativePhoneNumber() {
+        return alternativePhoneNumber;
+    }
+    
+    public void setAlternativePhoneNumber(String alternativePhoneNumber) {
+        this.alternativePhoneNumber = alternativePhoneNumber;
+    }
+    
+    public String getPhotoName() {
+        return photoName;
+    }
+    
+    public void setPhotoName(String photoName) {
+        this.photoName = photoName;
     }
 }
 

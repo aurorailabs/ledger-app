@@ -2,8 +2,8 @@ package com.ledger.entity;
 
 public enum PersonType {
     FRIEND,
-    COLLEAGUE,
-    RELATIVE,
+    WORKER,
+    CUSTOMER,
     OTHER
 }
 

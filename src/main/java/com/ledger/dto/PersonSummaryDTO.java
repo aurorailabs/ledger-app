@@ -14,6 +14,10 @@ public class PersonSummaryDTO {
     private String reportFile;
     private Long paymentId;
     private LocalDateTime paymentDate;
+    private String phoneNumber;
+    private String district;
+    private String city;
+    private BigDecimal goldBalance;
     
     public PersonSummaryDTO() {
     }
@@ -94,6 +98,38 @@ public class PersonSummaryDTO {
     
     public void setPaymentDate(LocalDateTime paymentDate) {
         this.paymentDate = paymentDate;
+    }
+    
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+    
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+    
+    public String getDistrict() {
+        return district;
+    }
+    
+    public void setDistrict(String district) {
+        this.district = district;
+    }
+    
+    public String getCity() {
+        return city;
+    }
+    
+    public void setCity(String city) {
+        this.city = city;
+    }
+    
+    public BigDecimal getGoldBalance() {
+        return goldBalance;
+    }
+    
+    public void setGoldBalance(BigDecimal goldBalance) {
+        this.goldBalance = goldBalance;
     }
 }
 

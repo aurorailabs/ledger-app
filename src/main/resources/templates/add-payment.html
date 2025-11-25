@@ -16,7 +16,7 @@
             </div> -->
             <ul class="sidebar-menu">
                 <li><a href="/">Home</a></li>
-                <li><a href="/add-person">Add Person</a></li>
+                <li><a href="/persons">Persons</a></li>
                 <li><a href="/add-payment" class="active">Add Payment</a></li>
                 <li><a href="/download-history">Download History</a></li>
             </ul>
@@ -58,7 +58,8 @@
                         <select id="itemType" name="itemType" required onchange="toggleGramsField()">
                             <option value="" disabled selected>Select Item Type</option>
                             <option value="GOLD">GOLD</option>
-                            <option value="SILVER">SILVER</option>
+                            <!-- SILVER - Commented out -->
+                            <!-- <option value="SILVER">SILVER</option> -->
                             <option value="CASH">CASH</option>
                         </select>
                     </div>
@@ -68,14 +69,17 @@
                         <input type="number" id="grams" name="grams" step="0.001" min="0" placeholder="Enter grams">
                     </div>
 
-                    <div class="form-group">
+                    <!-- Item Image - Commented out -->
+                    <!-- <div class="form-group">
                         <label for="itemImage">Item Image</label>
                         <input type="file" id="itemImage" name="itemImage" accept=".jpg,.jpeg,.png,.gif,.webp">
-                    </div>
+                    </div> -->
 
                     <div class="form-group">
-                        <label for="file">Receipt File</label>
-                        <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                        <label for="receiptFiles">Receipt Files (Optional: 2-5 files)</label>
+                        <input type="file" id="receiptFiles" name="receiptFiles" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple onchange="updateFileList()">
+                        <small style="color: #666; display: block; margin-top: 5px;">You can upload 2 to 5 receipt files. All files are optional.</small>
+                        <div id="fileList" style="margin-top: 15px; font-size: 14px; color: #555; min-height: 20px;"></div>
                     </div>
 
                     <div class="form-actions">
