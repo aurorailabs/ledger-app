@@ -342,7 +342,7 @@ function renderPaymentsTable(payments) {
     
     tableBody.innerHTML = payments.map((payment, index) => {
         try {
-            const paymentId = formatPaymentId(payment.id);
+        const paymentId = formatPaymentId(payment.id);
             const personName = payment.personName || payment.person_name || 'N/A';
             const phoneNumber = payment.phoneNumber || payment.phone_number || 'N/A';
             const dateTime = formatDate(payment.transactionDate || payment.transaction_date);
@@ -358,13 +358,13 @@ function renderPaymentsTable(payments) {
                     goldGrams = formatGramsValue(numGrams);
                 }
             }
-            
-            return `
-                <tr>
+        
+        return `
+            <tr>
                     <td style="text-align: center;">${paymentId}</td>
                     <td>${personName}</td>
                     <td>${phoneNumber}</td>
-                    <td>${dateTime}</td>
+                <td>${dateTime}</td>
                     <td style="text-align: center;">${paymentType}</td>
                     <td style="text-align: right;">${amount}</td>
                     <td style="text-align: right;">${goldGrams}</td>
@@ -375,8 +375,8 @@ function renderPaymentsTable(payments) {
             return `
                 <tr>
                     <td colspan="7" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
-                </tr>
-            `;
+            </tr>
+        `;
         }
     }).join('');
     

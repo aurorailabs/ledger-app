@@ -7,6 +7,16 @@
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <a th:href="@{/dashboard}" class="ledger-icon" title="Dashboard">📊</a>
+        </div>
+        <div class="header-right">
+            <a th:href="@{/logout}" class="logout-btn">Logout</a>
+        </div>
+    </header>
+
     <div class="container">
         <!-- Sidebar -->
         <aside class="sidebar" id="sidebar">

@@ -12,6 +12,11 @@ public class HomeController {
         return "index";
     }
     
+    @GetMapping("/dashboard")
+    public String dashboard() {
+        return "dashboard";
+    }
+    
     @GetMapping("/add-person")
     public String addPerson() {
         return "add-person";

@@ -312,8 +312,8 @@ function initializeSearch() {
         } else {
             // Clear suggestions
             if (suggestionsDiv) {
-                suggestionsDiv.innerHTML = '';
-                suggestionsDiv.style.display = 'none';
+            suggestionsDiv.innerHTML = '';
+            suggestionsDiv.style.display = 'none';
             }
         }
         
@@ -339,9 +339,9 @@ function initializeSearch() {
         phoneSearchInput.addEventListener('input', function() {
             if (searchTimeout) {
                 clearTimeout(searchTimeout);
-            }
+        }
             searchTimeout = setTimeout(performFilteredSearch, 500);
-        });
+    });
     }
     
     // Handle clicking outside to close suggestions
