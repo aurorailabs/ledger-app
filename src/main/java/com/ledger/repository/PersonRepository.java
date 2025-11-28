@@ -34,5 +34,8 @@ public interface PersonRepository extends JpaRepository<Person, Long> {
                                @Param("city") String city, 
                                @Param("phone") String phone, 
                                Pageable pageable);
+    
+    @Query("SELECT COUNT(p) FROM Person p WHERE (p.deleted = false OR p.deleted IS NULL)")
+    long countNotDeleted();
 }
 

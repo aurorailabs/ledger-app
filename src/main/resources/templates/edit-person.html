@@ -7,15 +7,20 @@
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
-    <!-- Header -->
-    <header class="app-header">
-        <div class="header-left">
-            <a th:href="@{/dashboard}" class="ledger-icon" title="Dashboard">📊</a>
+    <!-- App Bar -->
+    <div class="app-bar">
+        <div class="left">
+            <a th:href="@{/dashboard}" title="Dashboard" style="font-size: 30px; text-decoration: none; color: white; display: flex; align-items: center;">
+                📊
+            </a>
         </div>
-        <div class="header-right">
-            <a th:href="@{/logout}" class="logout-btn">Logout</a>
+        <div class="center">
+            Ledger
         </div>
-    </header>
+        <div class="right">
+            <button onclick="window.location.href='/logout'">Logout</button>
+        </div>
+    </div>
 
     <div class="container">
         <!-- Sidebar -->

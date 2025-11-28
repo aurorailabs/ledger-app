@@ -44,5 +44,16 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // Debug query using native SQL to check all payments for a person
     @Query(value = "SELECT * FROM payments WHERE person_id = :personId ORDER BY transaction_date DESC", nativeQuery = true)
     List<Payment> findAllByPersonIdNative(@Param("personId") Long personId);
+    
+    // Dashboard statistics queries
+    @Query("SELECT COUNT(p) FROM Payment p")
+    long countAllPayments();
+    
+    @Query("SELECT COALESCE(SUM(CASE WHEN p.type = 'CREDIT' THEN p.amount ELSE -p.amount END), 0) FROM Payment p")
+    BigDecimal calculateTotalBalanceAll();
+    
+    @Query("SELECT COALESCE(SUM(CASE WHEN p.type = 'CREDIT' THEN p.grams ELSE -p.grams END), 0) " +
+           "FROM Payment p WHERE p.itemType = 'GOLD' AND p.grams IS NOT NULL")
+    BigDecimal calculateTotalGoldBalance();
 }
 

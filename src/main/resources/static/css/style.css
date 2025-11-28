@@ -11,80 +11,74 @@ body {
     position: relative;
 }
 
-/* Header Styles */
-.app-header {
+/* App Bar Styles */
+.app-bar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 64px;
-    background: #ffffff;
-    border-bottom: 1px solid #e0e0e0;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    padding: 0 24px;
-    z-index: 1001;
-}
-
-.header-left {
-    display: flex;
     align-items: center;
-}
-
-.ledger-icon {
-    width: 40px;
-    height: 40px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
-    color: white;
-    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
-}
-
-.ledger-icon:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
-}
-
-.ledger-icon:active {
-    transform: translateY(0);
-}
-
-.header-right {
-    display: flex;
-    align-items: center;
-}
-
-.logout-btn {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background-color: #2c3e50; /* Dark blue-gray background */
     color: white;
     padding: 10px 20px;
-    border: none;
-    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    z-index: 1001;
+    height: 56px;
+}
+
+.app-bar .left,
+.app-bar .center,
+.app-bar .right {
+    display: flex;
+    align-items: center;
+}
+
+.app-bar .center {
+    flex: 1;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: bold;
+}
+
+.app-bar .left svg {
+    width: 30px;
+    height: 30px;
     cursor: pointer;
-    font-weight: 600;
-    text-decoration: none;
-    display: inline-block;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
-    font-size: 14px;
+    transition: opacity 0.3s;
 }
 
-.logout-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+.app-bar .left svg:hover {
+    opacity: 0.8;
 }
 
-.logout-btn:active {
-    transform: translateY(0);
+.app-bar .right button {
+    background-color: #f44336; /* Red logout button */
+    border: none;
+    color: white;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 1rem;
+    border-radius: 4px;
+    transition: background-color 0.3s;
+    font-weight: 500;
+}
+
+.app-bar .right button:hover {
+    background-color: #d32f2f;
+}
+
+/* Optional: Responsive adjustments */
+@media (max-width: 600px) {
+    .app-bar .center {
+        font-size: 1.1rem;
+    }
+    
+    .app-bar .right button {
+        padding: 6px 10px;
+        font-size: 0.9rem;
+    }
 }
 
 .container {
@@ -98,7 +92,8 @@ body {
     background-color: #2c3e50;
     color: white;
     position: fixed;
-    height: 100vh;
+    top: 56px; /* Position below app bar */
+    height: calc(100vh - 56px); /* Full height minus app bar height */
     left: 0;
     transition: left 0.3s ease, width 0.3s ease;
     z-index: 1000;
@@ -151,7 +146,7 @@ body {
 /* Sidebar Toggle Button */
 .sidebar-toggle {
     position: absolute;
-    top: 20px;
+    top: 10px;
     right: -40px;
     background-color: #2c3e50;
     color: white;
@@ -184,14 +179,14 @@ body {
 .main-content {
     flex: 1;
     margin-left: 250px;
-    margin-top: 64px;
+    margin-top: 56px;
     padding: 20px;
     transition: margin-left 0.3s ease;
 }
 
 .sidebar.collapsed ~ .main-content {
     margin-left: 0;
-    margin-top: 64px;
+    margin-top: 56px;
 }
 
 .page-header {
@@ -664,13 +659,13 @@ table img:hover {
     
     .main-content {
         margin-left: 200px;
-        margin-top: 64px;
+        margin-top: 56px;
         padding: 10px;
     }
     
     .sidebar.collapsed ~ .main-content {
         margin-left: 0;
-        margin-top: 64px;
+        margin-top: 56px;
     }
     
     table {

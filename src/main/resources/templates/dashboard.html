@@ -214,21 +214,28 @@
     </style>
 </head>
 <body>
-    <!-- Header -->
-    <header class="app-header">
-        <div class="header-left">
-            <a th:href="@{/dashboard}" class="ledger-icon" title="Dashboard">📊</a>
+    <!-- App Bar -->
+    <div class="app-bar">
+        <div class="left">
+            <a th:href="@{/dashboard}" title="Dashboard" style="font-size: 30px; text-decoration: none; color: white; display: flex; align-items: center;">
+                📊
+            </a>
         </div>
-        <div class="header-right">
-            <a th:href="@{/logout}" class="logout-btn">Logout</a>
+        <div class="center">
+            Ledger
         </div>
-    </header>
+        <div class="right">
+            <button onclick="window.location.href='/logout'">Logout</button>
+        </div>
+    </div>
 
-    <div class="dashboard-container" style="margin-top: 64px;">
+    <div class="dashboard-container" style="margin-top: 56px;">
         <div class="dashboard-header">
             <h1>📊 Ledger Dashboard</h1>
             <div class="user-info">
-                <span class="user-name" th:text="${#authentication != null ? #authentication.name : 'User'}">User</span>
+                <div style="display: flex; flex-direction: column; align-items: flex-end;">
+                    <span class="user-name" th:text="${username}">User</span>
+                </div>
             </div>
         </div>
 
@@ -238,7 +245,7 @@
         </div>
 
         <div class="quick-actions">
-            <a href="/persons" class="action-card primary">
+            <a href="/" class="action-card primary">
                 <div class="action-card-icon">👥</div>
                 <h3>Persons</h3>
                 <p>View and manage all persons in your ledger system</p>
@@ -268,44 +275,40 @@
             <div class="stats-grid">
                 <div class="stat-card">
                     <h4>Total Persons</h4>
-                    <div class="stat-value" id="totalPersons">-</div>
+                    <div class="stat-value" th:text="${totalPersons}">0</div>
                 </div>
                 <div class="stat-card">
                     <h4>Total Payments</h4>
-                    <div class="stat-value" id="totalPayments">-</div>
+                    <div class="stat-value" th:text="${totalPayments}">0</div>
                 </div>
                 <div class="stat-card">
                     <h4>Total Balance</h4>
-                    <div class="stat-value" id="totalBalance">-</div>
+                    <div class="stat-value" th:text="${totalBalance}">₹0.00</div>
+                </div>
+                <div class="stat-card">
+                    <h4>Total Gold Balance (grams)</h4>
+                    <div class="stat-value" th:text="${totalGoldBalance}">0.000</div>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
-        // Load dashboard statistics
-        async function loadDashboardStats() {
-            try {
-                // Load total persons count
-                const personsResponse = await fetch('/api/persons/summaries?page=0&size=1');
-                if (personsResponse.ok) {
-                    const personsData = await personsResponse.json();
-                    document.getElementById('totalPersons').textContent = personsData.totalElements || 0;
-                }
-
-                // Note: Add more API calls for other statistics as needed
-                // For now, showing placeholder values
-                document.getElementById('totalPayments').textContent = '-';
-                document.getElementById('totalBalance').textContent = '₹0.00';
-            } catch (error) {
-                console.error('Error loading dashboard stats:', error);
-            }
+        // Statistics are loaded from server-side model, no need for additional API calls
+        // Format currency if needed
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR'
+            }).format(amount);
         }
-
-        // Load stats on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            loadDashboardStats();
-        });
+        
+        function formatGrams(grams) {
+            return new Intl.NumberFormat('en-IN', {
+                minimumFractionDigits: 3,
+                maximumFractionDigits: 3
+            }).format(grams);
+        }
     </script>
 </body>
 </html>
