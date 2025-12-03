@@ -177,7 +177,7 @@ async function loadPaymentSummary() {
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -195,9 +195,37 @@ function renderPaymentsTable(payments) {
     
     tableBody.innerHTML = payments.map(payment => {
         const paymentId = payment.id ? formatPaymentId(payment.id) : 'N/A';
-        const paymentDate = payment.transactionDate ? formatDate(payment.transactionDate) : 'N/A';
+        const initiatedTime = payment.transactionDate ? formatDate(payment.transactionDate) : 'N/A';
+        
+        // Format payment date (DD-MM-YYYY format)
+        let paymentDateDisplay = '-';
+        if (payment.paymentDate) {
+            try {
+                // Payment date comes as YYYY-MM-DD from backend
+                const dateParts = payment.paymentDate.split('-');
+                if (dateParts.length === 3) {
+                    paymentDateDisplay = `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+                } else {
+                    paymentDateDisplay = payment.paymentDate;
+                }
+            } catch (e) {
+                paymentDateDisplay = payment.paymentDate || '-';
+            }
+        }
+        
+        // Handle receipt number - show from DB or default to '-'
+        const receiptNumber = payment.receiptNumber && payment.receiptNumber.trim() !== '' ? payment.receiptNumber : '-';
+        
         const paymentType = payment.type || 'N/A';
         const amount = payment.amount ? formatCurrency(payment.amount) : '₹0.00';
+        
+        // Determine debit and credit amounts based on payment type
+        const debitAmount = (paymentType === 'DEBIT') ? amount : '-';
+        const creditAmount = (paymentType === 'CREDIT') ? amount : '-';
+        
+        // Handle status - show from DB or default to '-'
+        const status = payment.status && payment.status.trim() !== '' ? payment.status : '-';
+        
         // Handle itemType - check both itemType and item_type for compatibility
         let itemType = payment.itemType || payment.item_type;
         if (!itemType || itemType.trim() === '') {
@@ -256,12 +284,20 @@ function renderPaymentsTable(payments) {
         
         return `
             <tr>
-                <td style="text-align: center;">${paymentId}</td>
-                <td>${paymentDate}</td>
-                <td style="text-align: center;">${paymentType}</td>
-                <td style="text-align: right;">${amount}</td>
+                <td style="text-align: center;">
+                    <a href="/edit-payment/${payment.id}" 
+                       style="color: #3498db; text-decoration: underline; cursor: pointer; font-weight: bold;">
+                        ${paymentId}
+                    </a>
+                </td>
+                <td>${initiatedTime}</td>
+                <td>${paymentDateDisplay}</td>
+                <td style="text-align: center;">${receiptNumber}</td>
+                <td style="text-align: right;">${debitAmount}</td>
+                <td style="text-align: right;">${creditAmount}</td>
                 <td style="text-align: center;">${itemType}</td>
                 <td style="text-align: right;">${gramsDisplay}</td>
+                <td style="text-align: center;">${status}</td>
                 <td style="word-wrap: break-word; max-width: 300px;">${uploadedFile}</td>
             </tr>
         `;

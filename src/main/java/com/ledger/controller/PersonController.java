@@ -4,6 +4,8 @@ import com.ledger.dto.PersonDTO;
 import com.ledger.dto.PersonSummaryDTO;
 import com.ledger.metadata.StateDistrictMetadata;
 import com.ledger.service.PersonService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +24,8 @@ import java.util.List;
 @RequestMapping("/api/persons")
 @CrossOrigin(origins = "*")
 public class PersonController {
+    
+    private static final Logger logger = LoggerFactory.getLogger(PersonController.class);
     
     @Autowired
     private PersonService personService;
@@ -71,7 +75,7 @@ public class PersonController {
             return new ResponseEntity<>(summaries, HttpStatus.OK);
         } catch (Exception e) {
             e.printStackTrace();
-            System.err.println("Error in getPersonSummaries: " + e.getMessage());
+            logger.error("Error in getPersonSummaries: {}", e.getMessage(), e);
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -127,7 +131,7 @@ public class PersonController {
             return new ResponseEntity<>(summaries, HttpStatus.OK);
         } catch (Exception e) {
             e.printStackTrace();
-            System.err.println("Error in searchPersonSummaries: " + e.getMessage());
+            logger.error("Error in searchPersonSummaries: {}", e.getMessage(), e);
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -145,7 +149,7 @@ public class PersonController {
             return new ResponseEntity<>(summaries, HttpStatus.OK);
         } catch (Exception e) {
             e.printStackTrace();
-            System.err.println("Error in filterPersonSummaries: " + e.getMessage());
+            logger.error("Error in filterPersonSummaries: {}", e.getMessage(), e);
             return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }

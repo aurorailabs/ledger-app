@@ -7,6 +7,8 @@ import com.ledger.entity.PaymentType;
 import com.ledger.entity.Person;
 import com.ledger.repository.PaymentRepository;
 import com.ledger.repository.PersonRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class PaymentService {
     
+    private static final Logger logger = LoggerFactory.getLogger(PaymentService.class);
+    
     @Autowired
     private PaymentRepository paymentRepository;
     
@@ -48,10 +52,9 @@ public class PaymentService {
     private String uploadDir;
     
     public PaymentDTO createPayment(Long personId, PaymentType type, BigDecimal amount, 
-                                    String itemType, BigDecimal grams, List<MultipartFile> receiptFiles) throws IOException {
-        System.out.println("=== Payment Service Debug ===");
-        System.out.println("Service received itemType: '" + itemType + "'");
-        System.out.println("Service received receiptFiles count: " + (receiptFiles != null ? receiptFiles.size() : 0));
+                                    String itemType, BigDecimal grams, String receiptNumber, LocalDate paymentDate, String note1, String note2, String status, List<MultipartFile> receiptFiles) throws IOException {
+        logger.debug("Creating payment for personId: {}, type: {}, amount: {}, itemType: {}, receiptFiles count: {}", 
+            personId, type, amount, itemType, receiptFiles != null ? receiptFiles.size() : 0);
         
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
@@ -67,12 +70,35 @@ public class PaymentService {
             throw new RuntimeException("Item Type is required but was null or empty");
         }
         payment.setItemType(itemType.trim());
-        System.out.println("✓ Setting itemType to: '" + itemType.trim() + "'");
         
         // Set grams if provided (for GOLD)
         if (grams != null && grams.compareTo(BigDecimal.ZERO) > 0) {
             payment.setGrams(grams);
-            System.out.println("✓ Setting grams: " + grams);
+        }
+        
+        // Set receipt number if provided
+        if (receiptNumber != null && !receiptNumber.trim().isEmpty()) {
+            payment.setReceiptNumber(receiptNumber.trim().toUpperCase());
+        }
+        
+        // Set payment date if provided
+        if (paymentDate != null) {
+            payment.setPaymentDate(paymentDate);
+        }
+        
+        // Set Note 1 if provided
+        if (note1 != null && !note1.trim().isEmpty()) {
+            payment.setNote1(note1.trim());
+        }
+        
+        // Set Note 2 if provided
+        if (note2 != null && !note2.trim().isEmpty()) {
+            payment.setNote2(note2.trim());
+        }
+        
+        // Set status if provided
+        if (status != null && !status.trim().isEmpty()) {
+            payment.setStatus(status.trim().toUpperCase());
         }
         
         // Calculate balance after this transaction
@@ -116,7 +142,114 @@ public class PaymentService {
             }
             
             savedPayment.setReceiptFiles(savedReceiptFiles);
-            System.out.println("✓ Saved " + savedReceiptFiles.size() + " receipt files");
+            logger.debug("Saved {} receipt files for payment ID {}", savedReceiptFiles.size(), savedPayment.getId());
+        }
+        
+        return convertToDTO(savedPayment);
+    }
+    
+    public PaymentDTO updatePayment(Long paymentId, Long personId, PaymentType type, BigDecimal amount, 
+                                    String itemType, BigDecimal grams, String receiptNumber, LocalDate paymentDate, 
+                                    String note1, String note2, String status, List<MultipartFile> receiptFiles) throws IOException {
+        logger.debug("Updating payment ID: {}", paymentId);
+        
+        Payment payment = paymentRepository.findById(paymentId)
+            .orElseThrow(() -> new RuntimeException("Payment not found with id: " + paymentId));
+        
+        Person person = personRepository.findById(personId)
+            .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
+        
+        // Update payment fields
+        payment.setPerson(person);
+        payment.setType(type);
+        payment.setAmount(amount);
+        
+        if (itemType == null || itemType.trim().isEmpty()) {
+            throw new RuntimeException("Item Type is required but was null or empty");
+        }
+        payment.setItemType(itemType.trim());
+        
+        if (grams != null && grams.compareTo(BigDecimal.ZERO) > 0) {
+            payment.setGrams(grams);
+        } else {
+            payment.setGrams(null);
+        }
+        
+        if (receiptNumber != null && !receiptNumber.trim().isEmpty()) {
+            payment.setReceiptNumber(receiptNumber.trim().toUpperCase());
+        } else {
+            payment.setReceiptNumber(null);
+        }
+        
+        if (paymentDate != null) {
+            payment.setPaymentDate(paymentDate);
+        } else {
+            payment.setPaymentDate(null);
+        }
+        
+        if (note1 != null && !note1.trim().isEmpty()) {
+            payment.setNote1(note1.trim());
+        } else {
+            payment.setNote1(null);
+        }
+        
+        if (note2 != null && !note2.trim().isEmpty()) {
+            payment.setNote2(note2.trim());
+        } else {
+            payment.setNote2(null);
+        }
+        
+        if (status != null && !status.trim().isEmpty()) {
+            payment.setStatus(status.trim().toUpperCase());
+        } else {
+            payment.setStatus(null);
+        }
+        
+        // Recalculate balance after this transaction
+        BigDecimal currentBalance = paymentRepository.calculateTotalBalance(person);
+        BigDecimal newBalance = type == PaymentType.CREDIT 
+            ? currentBalance.add(amount) 
+            : currentBalance.subtract(amount);
+        payment.setBalanceAfter(newBalance);
+        
+        // Save updated payment
+        Payment savedPayment = paymentRepository.save(payment);
+        
+        // Handle receipt files if provided (add new ones, existing ones remain)
+        if (receiptFiles != null && !receiptFiles.isEmpty()) {
+            Path uploadPath = Paths.get(uploadDir);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+            
+            List<com.ledger.entity.ReceiptFile> newReceiptFiles = new ArrayList<>();
+            
+            for (MultipartFile receiptFile : receiptFiles) {
+                if (receiptFile != null && !receiptFile.isEmpty()) {
+                    String fileName = receiptFile.getOriginalFilename();
+                    String fileContentType = receiptFile.getContentType();
+                    
+                    String uniqueFileName = UUID.randomUUID().toString() + "_" + fileName;
+                    String filePath = uploadPath.resolve(uniqueFileName).toString();
+                    
+                    Files.copy(receiptFile.getInputStream(), Paths.get(filePath));
+                    
+                    com.ledger.entity.ReceiptFile receiptFileEntity = new com.ledger.entity.ReceiptFile(
+                        savedPayment, fileName, filePath, fileContentType
+                    );
+                    newReceiptFiles.add(receiptFileRepository.save(receiptFileEntity));
+                }
+            }
+            
+            if (!newReceiptFiles.isEmpty()) {
+                List<com.ledger.entity.ReceiptFile> existingFiles = savedPayment.getReceiptFiles();
+                if (existingFiles == null) {
+                    existingFiles = new ArrayList<>();
+                }
+                existingFiles.addAll(newReceiptFiles);
+                savedPayment.setReceiptFiles(existingFiles);
+                logger.debug("Added {} new receipt files to payment ID {}", newReceiptFiles.size(), paymentId);
+            }
         }
         
         return convertToDTO(savedPayment);
@@ -133,12 +266,10 @@ public class PaymentService {
                     List<com.ledger.entity.ReceiptFile> receiptFiles = payment.getReceiptFiles();
                     if (receiptFiles != null) {
                         receiptFiles.size(); // Force initialization
-                        System.out.println("Payment ID " + payment.getId() + " receiptFiles initialized, count: " + receiptFiles.size());
-                    } else {
-                        System.out.println("Payment ID " + payment.getId() + " receiptFiles is null");
+                        logger.debug("Payment ID {} receiptFiles initialized, count: {}", payment.getId(), receiptFiles.size());
                     }
                 } catch (Exception e) {
-                    System.err.println("Error initializing receiptFiles for payment " + payment.getId() + ": " + e.getMessage());
+                    logger.error("Error initializing receiptFiles for payment {}: {}", payment.getId(), e.getMessage());
                 }
                 return convertToDTO(payment);
             })
@@ -205,77 +336,80 @@ public class PaymentService {
     }
     
     public Map<String, Object> getPaymentHistoryByDateRange(Long personId, LocalDate fromDate, LocalDate toDate) {
-        System.out.println("getPaymentHistoryByDateRange called: personId=" + personId + ", fromDate=" + fromDate + ", toDate=" + toDate);
+        return getPaymentHistoryByDateRange(personId, fromDate, toDate, null);
+    }
+    
+    public Map<String, Object> getPaymentHistoryByDateRange(Long personId, LocalDate fromDate, LocalDate toDate, String status) {
+        logger.debug("getPaymentHistoryByDateRange called: personId={}, fromDate={}, toDate={}, status={}", personId, fromDate, toDate, status);
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
         
         LocalDateTime fromDateTime = fromDate.atStartOfDay();
         LocalDateTime toDateTime = toDate.atTime(LocalTime.MAX);
-        System.out.println("Date range: fromDateTime=" + fromDateTime + ", toDateTime=" + toDateTime);
+        logger.debug("Date range: fromDateTime={}, toDateTime={}", fromDateTime, toDateTime);
         
         // First check if there are ANY payments for this person (for debugging) - try both methods
         List<Payment> allPersonPayments = paymentRepository.findByPersonOrderByTransactionDateDesc(person);
         List<Payment> allPersonPaymentsNative = paymentRepository.findAllByPersonIdNative(personId);
         
-        System.out.println("=== DEBUG: Total payments for person " + personId + " (JPQL, without date filter): " + allPersonPayments.size() + " ===");
-        System.out.println("=== DEBUG: Total payments for person " + personId + " (Native SQL, without date filter): " + allPersonPaymentsNative.size() + " ===");
+        logger.debug("Total payments for person {} (JPQL, without date filter): {}", personId, allPersonPayments.size());
+        logger.debug("Total payments for person {} (Native SQL, without date filter): {}", personId, allPersonPaymentsNative.size());
         
         // Use native query result if it finds more
         if (allPersonPaymentsNative.size() > allPersonPayments.size()) {
-            System.out.println("=== DEBUG: WARNING - Native query found more payments! Using native results. ===");
+            logger.warn("Native query found more payments! Using native results. JPQL: {}, Native: {}", allPersonPayments.size(), allPersonPaymentsNative.size());
             allPersonPayments = allPersonPaymentsNative;
-        }
-        
-        if (allPersonPayments.size() > 0) {
-            System.out.println("=== DEBUG: Sample payment dates (first 5): ===");
-            allPersonPayments.stream().limit(5).forEach(p -> {
-                boolean isAfterFrom = p.getTransactionDate().isAfter(fromDateTime) || p.getTransactionDate().isEqual(fromDateTime);
-                boolean isBeforeTo = p.getTransactionDate().isBefore(toDateTime) || p.getTransactionDate().isEqual(toDateTime);
-                System.out.println("  Payment ID " + p.getId() + ": transactionDate=" + p.getTransactionDate() + 
-                    ", isAfter/Equal(fromDateTime)=" + isAfterFrom + 
-                    ", isBefore/Equal(toDateTime)=" + isBeforeTo +
-                    ", inRange=" + (isAfterFrom && isBeforeTo));
-            });
-            // Show date range
-            if (allPersonPayments.size() > 0) {
-                LocalDateTime earliestDate = allPersonPayments.get(allPersonPayments.size() - 1).getTransactionDate();
-                LocalDateTime latestDate = allPersonPayments.get(0).getTransactionDate();
-                System.out.println("=== DEBUG: Payment date range in DB: " + earliestDate + " to " + latestDate + " ===");
-                System.out.println("=== DEBUG: Query date range: " + fromDateTime + " to " + toDateTime + " ===");
-            }
-        } else {
-            System.out.println("=== DEBUG: No payments found for person " + personId + " at all ===");
         }
         
         // Try both JPQL and native query to see if there's a difference
         List<Payment> payments = paymentRepository.findByPersonAndDateRange(person, fromDateTime, toDateTime);
-        System.out.println("=== DEBUG: Found " + payments.size() + " payments using JPQL query ===");
+        logger.debug("Found {} payments using JPQL query", payments.size());
         
         // Also try native query to verify
         List<Payment> paymentsNative = paymentRepository.findByPersonAndDateRangeNative(personId, fromDateTime, toDateTime);
-        System.out.println("=== DEBUG: Found " + paymentsNative.size() + " payments using native SQL query ===");
+        logger.debug("Found {} payments using native SQL query", paymentsNative.size());
         
         // Use native query result if JPQL returns empty but native doesn't
         if (payments.isEmpty() && !paymentsNative.isEmpty()) {
-            System.out.println("=== DEBUG: WARNING - JPQL returned empty but native query found payments! Using native query results. ===");
+            logger.warn("JPQL returned empty but native query found payments! Using native query results.");
             payments = paymentsNative;
         } else if (!payments.isEmpty() && paymentsNative.isEmpty()) {
-            System.out.println("=== DEBUG: WARNING - Native query returned empty but JPQL found payments! ===");
+            logger.warn("Native query returned empty but JPQL found payments!");
         } else if (payments.size() != paymentsNative.size()) {
-            System.out.println("=== DEBUG: WARNING - Query result mismatch! JPQL: " + payments.size() + ", Native: " + paymentsNative.size() + " ===");
+            logger.warn("Query result mismatch! JPQL: {}, Native: {}", payments.size(), paymentsNative.size());
             // Use the one with more results
             if (paymentsNative.size() > payments.size()) {
                 payments = paymentsNative;
             }
         }
         
-        // If still no payments found, try without date filter as a last resort (for debugging)
+        // If still no payments found, try without date filter as a last resort
         if (payments.isEmpty() && allPersonPayments.size() > 0) {
-            System.out.println("=== DEBUG: No payments in date range, but " + allPersonPayments.size() + " payments exist. Showing all payments. ===");
+            logger.warn("No payments in date range, but {} payments exist. Showing all payments.", allPersonPayments.size());
             payments = allPersonPayments;
         }
         
-        System.out.println("=== DEBUG: Final payment count: " + payments.size() + " ===");
+        logger.debug("Final payment count (before status filter): {}", payments.size());
+        
+        // Filter by status if provided
+        if (status != null && !status.trim().isEmpty()) {
+            final String statusFilter = status.trim().toUpperCase();
+            logger.debug("Applying status filter: {}", statusFilter);
+            
+            int beforeFilterCount = payments.size();
+            payments = payments.stream()
+                .filter(p -> {
+                    String paymentStatus = p.getStatus();
+                    if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
+                        return false;
+                    }
+                    String normalizedStatus = paymentStatus.trim().toUpperCase();
+                    return normalizedStatus.equals(statusFilter);
+                })
+                .collect(Collectors.toList());
+            
+            logger.debug("Payment count after status filter ({}): {} (was {})", statusFilter, payments.size(), beforeFilterCount);
+        }
         
         List<PaymentDTO> paymentDTOs = payments.stream()
             .map(payment -> {
@@ -285,15 +419,13 @@ public class PaymentService {
                         payment.getReceiptFiles().size(); // Force initialization
                     }
                 } catch (Exception e) {
-                    System.err.println("Error initializing receiptFiles for payment " + payment.getId() + ": " + e.getMessage());
+                    logger.error("Error initializing receiptFiles for payment {}: {}", payment.getId(), e.getMessage());
                 }
-                PaymentDTO dto = convertToDTO(payment);
-                System.out.println("Converted payment ID " + payment.getId() + " to DTO: personName=" + dto.getPersonName() + ", phoneNumber=" + dto.getPhoneNumber());
-                return dto;
+                return convertToDTO(payment);
             })
             .collect(Collectors.toList());
         
-        System.out.println("Converted " + paymentDTOs.size() + " payments to DTOs");
+        logger.debug("Converted {} payments to DTOs", paymentDTOs.size());
         
         long creditCount = paymentDTOs.stream()
             .filter(p -> p.getType() == PaymentType.CREDIT)
@@ -371,22 +503,130 @@ public class PaymentService {
         result.put("fromDate", fromDate);
         result.put("toDate", toDate);
         
-        System.out.println("Returning result map with " + paymentDTOs.size() + " payments");
-        System.out.println("Result keys: " + result.keySet());
-        System.out.println("Payments in result: " + (result.get("payments") != null ? ((List<?>) result.get("payments")).size() : "null"));
+        logger.debug("Returning result map with {} payments. Result keys: {}", paymentDTOs.size(), result.keySet());
         
         return result;
     }
     
+    // Get payment history for all persons by date range
+    public Map<String, Object> getAllPaymentsHistoryByDateRange(LocalDate fromDate, LocalDate toDate, String status) {
+        logger.debug("getAllPaymentsHistoryByDateRange called: fromDate={}, toDate={}, status={}", fromDate, toDate, status);
+        
+        LocalDateTime fromDateTime = fromDate.atStartOfDay();
+        LocalDateTime toDateTime = toDate.atTime(LocalTime.MAX);
+        logger.debug("Date range: fromDateTime={}, toDateTime={}", fromDateTime, toDateTime);
+        
+        // Get payments by date range (all persons)
+        List<Payment> payments = paymentRepository.findByDateRange(fromDateTime, toDateTime);
+        logger.debug("Found {} payments using JPQL query (all persons)", payments.size());
+        
+        // Also try native query to verify
+        List<Payment> paymentsNative = paymentRepository.findByDateRangeNative(fromDateTime, toDateTime);
+        logger.debug("Found {} payments using native SQL query (all persons)", paymentsNative.size());
+        
+        // Use native query result if JPQL returns empty but native doesn't
+        if (payments.isEmpty() && !paymentsNative.isEmpty()) {
+            logger.warn("JPQL returned empty but native query found payments! Using native query results.");
+            payments = paymentsNative;
+        } else if (payments.size() != paymentsNative.size()) {
+            logger.warn("Query result mismatch! JPQL: {}, Native: {}", payments.size(), paymentsNative.size());
+            // Use the one with more results
+            if (paymentsNative.size() > payments.size()) {
+                payments = paymentsNative;
+            }
+        }
+        
+        logger.debug("Final payment count (before status filter): {}", payments.size());
+        
+        // Filter by status if provided
+        if (status != null && !status.trim().isEmpty()) {
+            final String statusFilter = status.trim().toUpperCase();
+            logger.debug("Applying status filter: {}", statusFilter);
+            
+            int beforeFilterCount = payments.size();
+            payments = payments.stream()
+                .filter(p -> {
+                    String paymentStatus = p.getStatus();
+                    if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
+                        return false;
+                    }
+                    String normalizedStatus = paymentStatus.trim().toUpperCase();
+                    return normalizedStatus.equals(statusFilter);
+                })
+                .collect(Collectors.toList());
+            
+            logger.debug("Payment count after status filter ({}): {} (was {})", statusFilter, payments.size(), beforeFilterCount);
+        }
+        
+        List<PaymentDTO> paymentDTOs = payments.stream()
+            .map(payment -> {
+                // Initialize receiptFiles if lazy loaded
+                try {
+                    if (payment.getReceiptFiles() != null) {
+                        payment.getReceiptFiles().size(); // Force initialization
+                    }
+                } catch (Exception e) {
+                    logger.error("Error initializing receiptFiles for payment {}: {}", payment.getId(), e.getMessage());
+                }
+                return convertToDTO(payment);
+            })
+            .collect(Collectors.toList());
+        
+        logger.debug("Converted {} payments to DTOs", paymentDTOs.size());
+        
+        // Calculate summary statistics
+        BigDecimal totalCredits = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.CREDIT)
+            .map(PaymentDTO::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal totalDebits = paymentDTOs.stream()
+            .filter(p -> p.getType() == PaymentType.DEBIT)
+            .map(PaymentDTO::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal balance = totalCredits.subtract(totalDebits);
+        
+        // Calculate gold balance
+        BigDecimal goldBalance = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && p.getItemType().equalsIgnoreCase("GOLD") && p.getGrams() != null)
+            .map(p -> {
+                if (p.getType() == PaymentType.CREDIT) {
+                    return p.getGrams();
+                } else {
+                    return p.getGrams().negate();
+                }
+            })
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        long goldCount = paymentDTOs.stream()
+            .filter(p -> p.getItemType() != null && p.getItemType().equalsIgnoreCase("GOLD") && p.getGrams() != null)
+            .count();
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("payments", paymentDTOs);
+        result.put("personName", "All Persons");
+        result.put("totalCredits", totalCredits);
+        result.put("totalDebits", totalDebits);
+        result.put("balance", balance);
+        result.put("goldBalance", goldBalance);
+        result.put("goldCount", goldCount);
+        result.put("fromDate", fromDate);
+        result.put("toDate", toDate);
+        
+        logger.debug("Returning result map with {} payments (all persons)", paymentDTOs.size());
+        return result;
+    }
+    
     public PaymentSummaryDTO getPaymentSummary(Long personId) {
-        System.out.println("getPaymentSummary called for personId: " + personId);
+        logger.debug("getPaymentSummary called for personId: {}", personId);
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
         
-        System.out.println("Person found: " + person.getName() + " (ID: " + person.getId() + ")");
+        logger.debug("Person found: {} (ID: {})", person.getName(), person.getId());
         
         List<PaymentDTO> payments = getPaymentsByPerson(personId);
-        System.out.println("Found " + payments.size() + " payments for person " + personId);
+        logger.debug("Found {} payments for person {}", payments.size(), personId);
         
         long creditCount = payments.stream()
             .filter(p -> p.getType() == PaymentType.CREDIT)
@@ -480,6 +720,11 @@ public class PaymentService {
         dto.setItemType(payment.getItemType());
         dto.setItemImageName(payment.getItemImageName());
         dto.setGrams(payment.getGrams());
+        dto.setReceiptNumber(payment.getReceiptNumber());
+        dto.setPaymentDate(payment.getPaymentDate());
+        dto.setNote1(payment.getNote1());
+        dto.setNote2(payment.getNote2());
+        dto.setStatus(payment.getStatus());
         
         // Convert receipt files to DTOs
         try {
@@ -490,20 +735,131 @@ public class PaymentService {
                     .map(rf -> new com.ledger.dto.ReceiptFileDTO(rf.getId(), rf.getFileName()))
                     .collect(Collectors.toList());
                 dto.setReceiptFiles(receiptFileDTOs);
-                System.out.println("Payment ID " + payment.getId() + " has " + receiptFileDTOs.size() + " receipt files");
-            } else {
-                System.out.println("Payment ID " + payment.getId() + " has no receipt files (null or empty)");
+                logger.debug("Payment ID {} has {} receipt files", payment.getId(), receiptFileDTOs.size());
             }
         } catch (Exception e) {
-            System.err.println("Error converting receipt files for payment " + payment.getId() + ": " + e.getMessage());
-            e.printStackTrace();
+            logger.error("Error converting receipt files for payment {}: {}", payment.getId(), e.getMessage(), e);
         }
         
         return dto;
     }
     
     public byte[] generatePaymentHistoryPDF(Long personId, LocalDate fromDate, LocalDate toDate) throws IOException {
-        Map<String, Object> history = getPaymentHistoryByDateRange(personId, fromDate, toDate);
+        return generatePaymentHistoryPDF(personId, fromDate, toDate, null);
+    }
+    
+    public byte[] generateAllPaymentsHistoryPDF(LocalDate fromDate, LocalDate toDate, String status) throws IOException {
+        Map<String, Object> history = getAllPaymentsHistoryByDateRange(fromDate, toDate, status);
+        
+        // Generate HTML report that can be printed to PDF
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Payment History - All Persons</title>");
+        html.append("<style>");
+        html.append("body { font-family: Arial, sans-serif; margin: 20px; }");
+        html.append("h1 { color: #2c3e50; }");
+        html.append("table { width: 100%; border-collapse: collapse; margin-top: 20px; }");
+        html.append("th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }");
+        html.append("th { background-color: #34495e; color: white; }");
+        html.append("tr:nth-child(even) { background-color: #f2f2f2; }");
+        html.append(".summary { margin: 20px 0; padding: 15px; background-color: #ecf0f1; border-radius: 5px; }");
+        html.append(".summary-item { margin: 5px 0; }");
+        html.append("@media print { body { margin: 0; } }");
+        html.append("</style></head><body>");
+        
+        String personName = (String) history.get("personName");
+        BigDecimal balance = (BigDecimal) history.get("balance");
+        BigDecimal goldBalance = (BigDecimal) history.get("goldBalance");
+        Long goldCount = ((Number) history.get("goldCount")).longValue();
+        
+        html.append("<h1>Payment History Report - All Persons</h1>");
+        html.append("<div class='summary'>");
+        html.append("<div class='summary-item'><strong>Person:</strong> ").append(escapeHtml(personName)).append("</div>");
+        html.append("<div class='summary-item'><strong>From Date:</strong> ").append(fromDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
+        html.append("<div class='summary-item'><strong>To Date:</strong> ").append(toDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
+        if (status != null && !status.trim().isEmpty()) {
+            html.append("<div class='summary-item'><strong>Status Filter:</strong> ").append(escapeHtml(status)).append("</div>");
+        }
+        html.append("<div class='summary-item'><strong>Balance:</strong> ₹").append(formatCurrency(balance)).append("</div>");
+        html.append("<div class='summary-item'><strong>Gold Balance:</strong> ").append(goldBalance != null ? String.format("%.3f", goldBalance) : "0.000").append(" grams (").append(goldCount).append(" transactions)</div>");
+        html.append("</div>");
+        
+        html.append("<table>");
+        html.append("<thead><tr>");
+        html.append("<th>ID</th>");
+        html.append("<th>Name</th>");
+        html.append("<th>Phone Number</th>");
+        html.append("<th>Initiated time</th>");
+        html.append("<th>Payment Date</th>");
+        html.append("<th style='text-align: center;'>Receipt #</th>");
+        html.append("<th style='text-align: right;'>Debit Amount</th>");
+        html.append("<th style='text-align: right;'>Credit Amount</th>");
+        html.append("<th style='text-align: right;'>Gold (grams)</th>");
+        html.append("<th style='text-align: center;'>Status</th>");
+        html.append("</tr></thead>");
+        html.append("<tbody>");
+        
+        @SuppressWarnings("unchecked")
+        List<PaymentDTO> payments = (List<PaymentDTO>) history.get("payments");
+        if (payments != null && !payments.isEmpty()) {
+            for (PaymentDTO payment : payments) {
+                html.append("<tr>");
+                html.append("<td>").append(String.format("%06d", payment.getId())).append("</td>");
+                html.append("<td>").append(payment.getPersonName() != null ? escapeHtml(payment.getPersonName()) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getPhoneNumber() != null ? escapeHtml(payment.getPhoneNumber()) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getTransactionDate() != null ? 
+                    payment.getTransactionDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy, HH:mm")) : "N/A").append("</td>");
+                
+                // Payment Date
+                String paymentDateStr = "-";
+                if (payment.getPaymentDate() != null) {
+                    paymentDateStr = payment.getPaymentDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                }
+                html.append("<td>").append(paymentDateStr).append("</td>");
+                
+                // Receipt Number
+                String receiptNumber = payment.getReceiptNumber() != null && !payment.getReceiptNumber().trim().isEmpty() ? escapeHtml(payment.getReceiptNumber()) : "-";
+                html.append("<td style='text-align: center;'>").append(receiptNumber).append("</td>");
+                
+                // Debit and Credit Amounts
+                String debitAmount = "-";
+                String creditAmount = "-";
+                if (payment.getType() != null && payment.getAmount() != null) {
+                    if (payment.getType() == PaymentType.DEBIT) {
+                        debitAmount = "₹" + formatCurrency(payment.getAmount());
+                    } else if (payment.getType() == PaymentType.CREDIT) {
+                        creditAmount = "₹" + formatCurrency(payment.getAmount());
+                    }
+                }
+                html.append("<td style='text-align: right;'>").append(debitAmount).append("</td>");
+                html.append("<td style='text-align: right;'>").append(creditAmount).append("</td>");
+                
+                // Gold grams
+                String goldGrams = "0.000";
+                if (payment.getItemType() != null && payment.getItemType().equalsIgnoreCase("GOLD") && payment.getGrams() != null) {
+                    goldGrams = String.format("%.3f", payment.getGrams());
+                }
+                html.append("<td style='text-align: right;'>").append(goldGrams).append("</td>");
+                
+                // Status
+                String statusStr = payment.getStatus() != null && !payment.getStatus().trim().isEmpty() ? escapeHtml(payment.getStatus()) : "-";
+                html.append("<td style='text-align: center;'>").append(statusStr).append("</td>");
+                
+                html.append("</tr>");
+            }
+        } else {
+            html.append("<tr><td colspan='10' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+        }
+        
+        html.append("</tbody></table>");
+        html.append("<script>window.onload = function() { window.print(); }</script>");
+        html.append("</body></html>");
+        
+        // Return HTML that can be printed to PDF by browser
+        return html.toString().getBytes("UTF-8");
+    }
+    
+    public byte[] generatePaymentHistoryPDF(Long personId, LocalDate fromDate, LocalDate toDate, String status) throws IOException {
+        Map<String, Object> history = getPaymentHistoryByDateRange(personId, fromDate, toDate, status);
         
         // Generate HTML report that can be printed to PDF
         StringBuilder html = new StringBuilder();
@@ -539,6 +895,9 @@ public class PaymentService {
         html.append("<div class='summary-item'><strong>Person:</strong> ").append(escapeHtml(personName)).append("</div>");
         html.append("<div class='summary-item'><strong>From Date:</strong> ").append(fromDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
         html.append("<div class='summary-item'><strong>To Date:</strong> ").append(toDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))).append("</div>");
+        if (status != null && !status.trim().isEmpty()) {
+            html.append("<div class='summary-item'><strong>Status Filter:</strong> ").append(escapeHtml(status)).append("</div>");
+        }
         // Total Credits and Total Debits - Commented out
         // html.append("<div class='summary-item'><strong>Total Credits:</strong> ₹").append(formatCurrency(totalCredits)).append(" (").append(creditCount).append(" transactions)</div>");
         // html.append("<div class='summary-item'><strong>Total Debits:</strong> ₹").append(formatCurrency(totalDebits)).append(" (").append(debitCount).append(" transactions)</div>");
@@ -551,12 +910,15 @@ public class PaymentService {
         html.append("<table>");
         html.append("<thead><tr>");
         html.append("<th>ID</th>");
-        html.append("<th>Date & Time</th>");
-        html.append("<th>Payment Type</th>");
-        html.append("<th>Amount</th>");
-        html.append("<th>Item Type</th>");
-        html.append("<th>Grams</th>");
-        html.append("<th>File Name</th>");
+        html.append("<th>Name</th>");
+        html.append("<th>Phone Number</th>");
+        html.append("<th>Initiated time</th>");
+        html.append("<th>Payment Date</th>");
+        html.append("<th style='text-align: center;'>Receipt #</th>");
+        html.append("<th style='text-align: right;'>Debit Amount</th>");
+        html.append("<th style='text-align: right;'>Credit Amount</th>");
+        html.append("<th style='text-align: right;'>Gold (grams)</th>");
+        html.append("<th style='text-align: center;'>Status</th>");
         html.append("</tr></thead>");
         html.append("<tbody>");
         
@@ -566,17 +928,50 @@ public class PaymentService {
             for (PaymentDTO payment : payments) {
                 html.append("<tr>");
                 html.append("<td>").append(String.format("%06d", payment.getId())).append("</td>");
+                html.append("<td>").append(payment.getPersonName() != null ? escapeHtml(payment.getPersonName()) : "N/A").append("</td>");
+                html.append("<td>").append(payment.getPhoneNumber() != null ? escapeHtml(payment.getPhoneNumber()) : "N/A").append("</td>");
                 html.append("<td>").append(payment.getTransactionDate() != null ? 
-                    payment.getTransactionDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")) : "N/A").append("</td>");
-                html.append("<td>").append(payment.getType() != null ? escapeHtml(payment.getType().toString()) : "N/A").append("</td>");
-                html.append("<td>₹").append(payment.getAmount() != null ? formatCurrency(payment.getAmount()) : "0.00").append("</td>");
-                html.append("<td>").append(payment.getItemType() != null ? escapeHtml(payment.getItemType()) : "N/A").append("</td>");
-                html.append("<td>").append(payment.getGrams() != null ? String.format("%.3f", payment.getGrams()) + " grams" : "N/A").append("</td>");
-                html.append("<td>").append(payment.getFileName() != null ? escapeHtml(payment.getFileName().replace("_", "")) : "N/A").append("</td>");
+                    payment.getTransactionDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy, HH:mm")) : "N/A").append("</td>");
+                
+                // Payment Date
+                String paymentDateStr = "-";
+                if (payment.getPaymentDate() != null) {
+                    paymentDateStr = payment.getPaymentDate().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                }
+                html.append("<td>").append(paymentDateStr).append("</td>");
+                
+                // Receipt Number
+                String receiptNumber = payment.getReceiptNumber() != null && !payment.getReceiptNumber().trim().isEmpty() ? escapeHtml(payment.getReceiptNumber()) : "-";
+                html.append("<td style='text-align: center;'>").append(receiptNumber).append("</td>");
+                
+                // Debit and Credit Amounts
+                String debitAmount = "-";
+                String creditAmount = "-";
+                if (payment.getType() != null && payment.getAmount() != null) {
+                    if (payment.getType() == PaymentType.DEBIT) {
+                        debitAmount = "₹" + formatCurrency(payment.getAmount());
+                    } else if (payment.getType() == PaymentType.CREDIT) {
+                        creditAmount = "₹" + formatCurrency(payment.getAmount());
+                    }
+                }
+                html.append("<td style='text-align: right;'>").append(debitAmount).append("</td>");
+                html.append("<td style='text-align: right;'>").append(creditAmount).append("</td>");
+                
+                // Gold grams
+                String goldGrams = "0.000";
+                if (payment.getItemType() != null && payment.getItemType().equalsIgnoreCase("GOLD") && payment.getGrams() != null) {
+                    goldGrams = String.format("%.3f", payment.getGrams());
+                }
+                html.append("<td style='text-align: right;'>").append(goldGrams).append("</td>");
+                
+                // Status
+                String statusStr = payment.getStatus() != null && !payment.getStatus().trim().isEmpty() ? escapeHtml(payment.getStatus()) : "-";
+                html.append("<td style='text-align: center;'>").append(statusStr).append("</td>");
+                
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='7' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='10' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");

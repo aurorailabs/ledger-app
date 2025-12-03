@@ -55,5 +55,17 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("SELECT COALESCE(SUM(CASE WHEN p.type = 'CREDIT' THEN p.grams ELSE -p.grams END), 0) " +
            "FROM Payment p WHERE p.itemType = 'GOLD' AND p.grams IS NOT NULL")
     BigDecimal calculateTotalGoldBalance();
+    
+    // Query to find all payments by date range (all persons)
+    @Query("SELECT p FROM Payment p WHERE p.transactionDate >= :fromDate AND p.transactionDate <= :toDate " +
+           "ORDER BY p.transactionDate DESC")
+    List<Payment> findByDateRange(@Param("fromDate") java.time.LocalDateTime fromDate,
+                                   @Param("toDate") java.time.LocalDateTime toDate);
+    
+    // Native query for all payments by date range
+    @Query(value = "SELECT * FROM payments WHERE transaction_date >= :fromDate AND transaction_date <= :toDate " +
+           "ORDER BY transaction_date DESC", nativeQuery = true)
+    List<Payment> findByDateRangeNative(@Param("fromDate") java.time.LocalDateTime fromDate,
+                                         @Param("toDate") java.time.LocalDateTime toDate);
 }
 

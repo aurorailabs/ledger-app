@@ -46,17 +46,19 @@
             <div class="form-container">
                 <form id="historyForm" onsubmit="getHistory(event)">
                     <div class="form-group">
-                        <label for="personNameSearch">Person Name *</label>
+                        <label for="personNameSearch">Person Name</label>
                         <div class="search-box-wrapper">
                             <input type="text" 
                                    id="personNameSearch" 
                                    class="search-input" 
-                                   placeholder="Search person by name..." 
-                                   autocomplete="off"
-                                   required>
+                                   placeholder="All" 
+                                   autocomplete="off">
                             <div id="personSuggestions" class="search-suggestions"></div>
                         </div>
                         <input type="hidden" id="selectedPersonId" name="personId">
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            Leave empty to get records for all persons
+                        </small>
                     </div>
 
                     <div class="form-row">
@@ -71,6 +73,15 @@
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label for="statusFilter">Status</label>
+                        <select id="statusFilter" name="statusFilter">
+                            <option value="">All</option>
+                            <option value="OPEN">OPEN</option>
+                            <option value="CLOSED">CLOSED</option>
+                        </select>
+                    </div>
+
                     <div class="form-actions">
                         <button type="submit" class="btn-submit">Get</button>
                         <button type="button" class="btn-cancel" onclick="clearForm()">Clear</button>
@@ -79,9 +90,9 @@
             </div>
 
             <!-- Results Section -->
-            <div id="resultsSection" style="display: none;">
+            <div id="resultsSection" style="display: none; flex-direction: column; gap: 20px;">
                 <!-- Summary Cards -->
-                <div class="summary-cards" id="summaryCards">
+                <div class="summary-cards" id="summaryCards" style="display: flex; justify-content: center; align-items: stretch; gap: 20px; flex-wrap: wrap; margin: 10px">
                     <!-- Total Credits - Commented out -->
                     <!-- <div class="summary-card">
                         <h3>Total Credits</h3>
@@ -94,14 +105,14 @@
                         <p class="summary-value" id="totalDebits">₹0.00</p>
                         <p class="summary-count" id="debitCount">0 transactions</p>
                     </div> -->
-                    <div class="summary-card highlight">
-                        <h3>Balance</h3>
-                        <p class="summary-value" id="balance">₹0.00</p>
+                    <div class="summary-card highlight" style="flex: 1; min-width: 250px; max-width: 400px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+                        <h3 style="margin-bottom: 15px; width: 100%;">Balance</h3>
+                        <p class="summary-value" id="balance" style="margin: 0; width: 100%;">₹0.00</p>
                     </div>
-                    <div class="summary-card">
-                        <h3>Gold Balance (grams)</h3>
-                        <p class="summary-value" id="goldBalance">0.000</p>
-                        <p class="summary-count" id="goldCount">0 transactions</p>
+                    <div class="summary-card" style="flex: 1; min-width: 250px; max-width: 400px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+                        <h3 style="margin-bottom: 15px; width: 100%;">Gold Balance (grams)</h3>
+                        <p class="summary-value" id="goldBalance" style="margin: 0 0 10px 0; width: 100%;">0.000</p>
+                        <p class="summary-count" id="goldCount" style="margin: 0; width: 100%;">0 transactions</p>
                     </div>
                     <!-- SILVER - Commented out -->
                     <!-- <div class="summary-card">
@@ -123,10 +134,13 @@
                                 <th style="text-align: center;">ID</th>
                                 <th>Name</th>
                                 <th>Phone Number</th>
-                                <th>Date & Time</th>
-                                <th style="text-align: center;">Payment Type</th>
-                                <th style="text-align: right;">Amount</th>
+                                <th>Initiated time</th>
+                                <th>Payment Date</th>
+                                <th style="text-align: center;">Receipt #</th>
+                                <th style="text-align: right;">Debit Amount</th>
+                                <th style="text-align: right;">Credit Amount</th>
                                 <th style="text-align: right;">Gold (grams)</th>
+                                <th style="text-align: center;">Status</th>
                             </tr>
                         </thead>
                         <tbody id="paymentsTableBody">

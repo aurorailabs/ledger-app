@@ -2,6 +2,7 @@
 let currentPersonId = null;
 let currentFromDate = null;
 let currentToDate = null;
+let currentStatus = null;
 let historySearchTimeout = null; // Renamed to avoid conflict with app.js searchTimeout
 
 // Initialize on page load
@@ -43,13 +44,14 @@ function initializePersonSearch() {
             clearTimeout(historySearchTimeout);
         }
         
-        // Clear selected person ID when typing
+        // Clear selected person ID when typing (but allow empty for "all persons")
         const personIdInput = document.getElementById('selectedPersonId');
         if (personIdInput) {
             personIdInput.value = '';
         }
         currentPersonId = null;
         
+        // Show suggestions only if user is typing (length >= 1)
         if (searchTerm.length >= 1) {
             // Debounce: wait 300ms before searching
             historySearchTimeout = setTimeout(() => {
@@ -154,13 +156,14 @@ async function getHistory(event) {
     const personIdInput = document.getElementById('selectedPersonId');
     const personNameInput = document.getElementById('personNameSearch');
     const personId = personIdInput ? personIdInput.value : null;
+    const personName = personNameInput ? personNameInput.value.trim() : '';
     const fromDate = document.getElementById('fromDate').value;
     const toDate = document.getElementById('toDate').value;
+    const statusFilter = document.getElementById('statusFilter') ? document.getElementById('statusFilter').value : '';
     
-    console.log('getHistory called:', { personId, personName: personNameInput ? personNameInput.value : 'N/A', fromDate, toDate });
-    
+    // If person name is provided, validate that a person was selected
+    if (personName && personName !== '') {
     if (!personId || personId.trim() === '') {
-        console.error('Person ID is missing. Person name:', personNameInput ? personNameInput.value : 'N/A');
         showAlert('Please select a person from the suggestions', 'error');
         return;
     }
@@ -168,9 +171,9 @@ async function getHistory(event) {
     // Validate personId is a number
     const personIdNum = parseInt(personId);
     if (isNaN(personIdNum) || personIdNum <= 0) {
-        console.error('Invalid person ID:', personId);
         showAlert('Invalid person selected. Please select a person from the suggestions', 'error');
         return;
+        }
     }
     
     if (!fromDate || !toDate) {
@@ -186,14 +189,34 @@ async function getHistory(event) {
         return;
     }
     
-    if (new Date(fromDate) > new Date(toDate)) {
+    // Validate date range
+    const fromDateObj = new Date(fromDate);
+    const toDateObj = new Date(toDate);
+    const today = new Date();
+    today.setHours(23, 59, 59, 999); // End of today
+    
+    if (fromDateObj > toDateObj) {
         showAlert('From date cannot be greater than to date', 'error');
         return;
     }
     
-    currentPersonId = personId;
+    // Validate that dates are not in the future
+    if (fromDateObj > today) {
+        showAlert('From date cannot be in the future', 'error');
+        return;
+    }
+    
+    if (toDateObj > today) {
+        showAlert('To date cannot be in the future', 'error');
+        return;
+    }
+    
+    // Store current filter values (personId can be null for "all persons")
+    currentPersonId = personId && personId.trim() !== '' ? personId : null;
     currentFromDate = fromDate;
     currentToDate = toDate;
+    // Store status only if it's not empty (empty string means "All")
+    currentStatus = statusFilter && statusFilter.trim() !== '' ? statusFilter.trim() : null;
     
     const loading = document.getElementById('loading');
     const table = document.getElementById('paymentsTable');
@@ -206,8 +229,22 @@ async function getHistory(event) {
     if (summaryCards) summaryCards.style.display = 'none';
     
     try {
-        console.log('Fetching payment history:', { personId, fromDate, toDate });
-        const response = await fetch(`/api/payments/person/${personId}/history?fromDate=${fromDate}&toDate=${toDate}`);
+        // Build URL based on whether person is selected or not
+        let url;
+        if (personId && personId.trim() !== '') {
+            // Person-specific query
+            url = `/api/payments/person/${personId}/history?fromDate=${fromDate}&toDate=${toDate}`;
+        } else {
+            // All persons query
+            url = `/api/payments/history?fromDate=${fromDate}&toDate=${toDate}`;
+        }
+        
+        // Add status filter only if not empty (empty string means "All")
+        if (statusFilter && statusFilter.trim() !== '') {
+            url += `&status=${encodeURIComponent(statusFilter.trim())}`;
+        }
+        
+        const response = await fetch(url);
         console.log('Response status:', response.status, response.statusText);
         
         if (!response.ok) {
@@ -253,7 +290,7 @@ async function getHistory(event) {
                 const message = data && data.personName 
                     ? `No payments found for ${data.personName} in the selected date range (${fromDate} to ${toDate}). Please try expanding the date range.`
                     : 'No payments found for the selected date range. Please try expanding the date range.';
-                tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 40px;">${message}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
             }
             // Still show summary cards even if no payments
@@ -325,7 +362,7 @@ function renderPaymentsTable(payments) {
     
     if (!payments || !Array.isArray(payments)) {
         console.error('Invalid payments data:', payments);
-        tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
         return;
     }
     
@@ -336,7 +373,7 @@ function renderPaymentsTable(payments) {
     }
     
     if (payments.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
         return;
     }
     
@@ -346,8 +383,35 @@ function renderPaymentsTable(payments) {
             const personName = payment.personName || payment.person_name || 'N/A';
             const phoneNumber = payment.phoneNumber || payment.phone_number || 'N/A';
             const dateTime = formatDate(payment.transactionDate || payment.transaction_date);
+            
+            // Format payment date (DD-MM-YYYY format)
+            let paymentDateDisplay = '-';
+            if (payment.paymentDate) {
+                try {
+                    // Payment date comes as YYYY-MM-DD from backend
+                    const dateParts = payment.paymentDate.split('-');
+                    if (dateParts.length === 3) {
+                        paymentDateDisplay = `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+                    } else {
+                        paymentDateDisplay = payment.paymentDate;
+                    }
+                } catch (e) {
+                    paymentDateDisplay = payment.paymentDate || '-';
+                }
+            }
+            
+            // Handle receipt number - show from DB or default to '-'
+            const receiptNumber = payment.receiptNumber && payment.receiptNumber.trim() !== '' ? payment.receiptNumber : '-';
+            
             const paymentType = payment.type || payment.payment_type || 'N/A';
             const amount = payment.amount ? formatCurrency(payment.amount) : '₹0.00';
+            
+            // Determine debit and credit amounts based on payment type
+            const debitAmount = (paymentType === 'DEBIT') ? amount : '-';
+            const creditAmount = (paymentType === 'CREDIT') ? amount : '-';
+            
+            // Get status
+            const status = payment.status && payment.status.trim() !== '' ? payment.status : '-';
             
             // Calculate gold grams - only for GOLD item type
             let goldGrams = '0.000';
@@ -365,16 +429,19 @@ function renderPaymentsTable(payments) {
                     <td>${personName}</td>
                     <td>${phoneNumber}</td>
                 <td>${dateTime}</td>
-                    <td style="text-align: center;">${paymentType}</td>
-                    <td style="text-align: right;">${amount}</td>
+                    <td>${paymentDateDisplay}</td>
+                    <td style="text-align: center;">${receiptNumber}</td>
+                    <td style="text-align: right;">${debitAmount}</td>
+                    <td style="text-align: right;">${creditAmount}</td>
                     <td style="text-align: right;">${goldGrams}</td>
+                    <td style="text-align: center;">${status}</td>
                 </tr>
             `;
         } catch (error) {
             console.error('Error rendering payment at index', index, ':', error, payment);
             return `
                 <tr>
-                    <td colspan="7" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
+                    <td colspan="10" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
             </tr>
         `;
         }
@@ -518,16 +585,30 @@ async function downloadPaymentFile(paymentId, event) {
 
 // Download PDF
 function downloadPDF() {
-    if (!currentPersonId || !currentFromDate || !currentToDate) {
+    if (!currentFromDate || !currentToDate) {
         showAlert('Please get the history first', 'error');
         return;
     }
     
-    const url = `/api/payments/person/${currentPersonId}/history/pdf?fromDate=${currentFromDate}&toDate=${currentToDate}`;
+    let url;
+    if (currentPersonId && currentPersonId.trim() !== '') {
+        url = `/api/payments/person/${currentPersonId}/history/pdf?fromDate=${currentFromDate}&toDate=${currentToDate}`;
+    } else {
+        url = `/api/payments/history/pdf?fromDate=${currentFromDate}&toDate=${currentToDate}`;
+    }
+    
+    if (currentStatus && currentStatus.trim() !== '') {
+        url += `&status=${encodeURIComponent(currentStatus.trim())}`;
+    }
+    
     // Open in new window - user can print to PDF from browser
     const link = document.createElement('a');
     link.href = url;
-    link.download = `payment_history_${currentPersonId}_${currentFromDate}_to_${currentToDate}.html`;
+    let filename = currentPersonId ? `payment_history_${currentPersonId}_${currentFromDate}_to_${currentToDate}` : `payment_history_all_${currentFromDate}_to_${currentToDate}`;
+    if (currentStatus && currentStatus.trim() !== '') {
+        filename += `_${currentStatus}`;
+    }
+    link.download = `${filename}.html`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -541,6 +622,7 @@ function clearForm() {
     currentPersonId = null;
     currentFromDate = null;
     currentToDate = null;
+    currentStatus = null;
     
     // Reset dates to defaults
     const today = new Date();

@@ -8,6 +8,8 @@ import com.ledger.entity.Payment;
 import com.ledger.entity.PaymentType;
 import com.ledger.repository.PersonRepository;
 import com.ledger.repository.PaymentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -29,6 +31,8 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class PersonService {
+    
+    private static final Logger logger = LoggerFactory.getLogger(PersonService.class);
     
     @Autowired
     private PersonRepository personRepository;
@@ -151,7 +155,7 @@ public class PersonService {
             summary.setPhoneNumber(person.getPhoneNumber());
             summary.setDistrict(person.getDistrict());
             String cityValue = person.getCity();
-            System.out.println("DEBUG: Person ID=" + person.getId() + ", City=" + cityValue + ", Street=" + person.getStreet());
+            logger.debug("Person ID={}, City={}, Street={}", person.getId(), cityValue, person.getStreet());
             summary.setCity(cityValue);
             summary.setGoldBalance(goldBalance);
             return summary;
@@ -206,7 +210,7 @@ public class PersonService {
             summary.setPhoneNumber(person.getPhoneNumber());
             summary.setDistrict(person.getDistrict());
             String cityValue = person.getCity();
-            System.out.println("DEBUG SEARCH: Person ID=" + person.getId() + ", City=" + cityValue + ", Street=" + person.getStreet());
+            logger.debug("SEARCH: Person ID={}, City={}, Street={}", person.getId(), cityValue, person.getStreet());
             summary.setCity(cityValue);
             summary.setGoldBalance(goldBalance);
             return summary;

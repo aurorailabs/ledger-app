@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ledger App - Edit Payment</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <!-- App Bar -->
+    <div class="app-bar">
+        <div class="left">
+            <a th:href="@{/dashboard}" title="Dashboard" style="font-size: 30px; text-decoration: none; color: white; display: flex; align-items: center;">
+                📊
+            </a>
+        </div>
+        <div class="center">
+            Ledger
+        </div>
+        <div class="right">
+            <button onclick="window.location.href='/logout'">Logout</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebarToggle" title="Hide menu">&gt;</button>
+            <ul class="sidebar-menu">
+                <li><a href="/">Home</a></li>
+                <li><a href="/persons">Persons</a></li>
+                <li><a href="/add-payment">Add Payment</a></li>
+                <li><a href="/download-history">Download History</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <h1>Edit Payment</h1>
+            </div>
+
+            <div id="alertContainer"></div>
+
+            <div class="form-container">
+                <form id="paymentForm" onsubmit="submitUpdatePaymentForm(event)">
+                    <input type="hidden" id="paymentId" name="paymentId">
+                    
+                    <div class="form-group">
+                        <label for="personId">Person *</label>
+                        <select id="personId" name="personId" required>
+                            <option value="">Select Person</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="paymentType">Type *</label>
+                        <select id="paymentType" name="paymentType" required>
+                            <option value="">Select Type</option>
+                            <option value="DEBIT">Debit</option>
+                            <option value="CREDIT">Credit</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="receiptNumber">Receipt #</label>
+                        <input type="text" id="receiptNumber" name="receiptNumber" maxlength="10" 
+                               placeholder="e.g., ABC1234, A1234, BB23, CCC1" 
+                               oninput="validateReceiptNumber(this)" 
+                               style="text-transform: uppercase;">
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            <!-- Format: 1-3 letters (uppercase) followed by 1-4 numbers. Total length: 1-10 characters. -->
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status" name="status">
+                            <option value="OPEN">OPEN</option>
+                            <option value="CLOSED">CLOSED</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="amount">Amount *</label>
+                        <input type="number" id="amount" name="amount" step="0.01" min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="itemType">Item Type *</label>
+                        <select id="itemType" name="itemType" required onchange="toggleGramsField()">
+                            <option value="" disabled selected>Select Item Type</option>
+                            <option value="GOLD">GOLD</option>
+                            <option value="CASH">CASH</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="gramsGroup" style="display: none;">
+                        <label for="grams">Grams *</label>
+                        <input type="number" id="grams" name="grams" step="0.001" min="0" placeholder="Enter grams">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="paymentDate">Date</label>
+                        <input type="date" id="paymentDate" name="paymentDate" 
+                               onchange="formatDateToDDMMYYYY(this)"
+                               style="cursor: pointer;">
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            Select date (will be saved as DD-MM-YYYY format)
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="note1">Note 1</label>
+                        <textarea id="note1" name="note1" rows="3" maxlength="15" 
+                                  placeholder="Enter note 1" 
+                                  oninput="validateNote1(this)" style="height: 87px; width: 542px;"></textarea>
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            <!-- Maximum 15 characters (alphabets only). <span id="note1CharCount">0</span>/15 -->
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="note2">Note 2</label>
+                        <textarea id="note2" name="note2" rows="5" 
+                                  placeholder="Enter note 2" style="height: 87px; width: 542px;"></textarea>
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            <!-- No character limit. -->
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="receiptFiles">Receipt Files (Optional: 1-5 files)</label>
+                        <input type="file" id="receiptFiles" name="receiptFiles" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple onchange="updateFileList()">
+                        <small style="color: #666; display: block; margin-top: 5px;">You can upload 1 to 5 receipt files. All files are optional.</small>
+                        <div id="fileList" style="margin-top: 15px; font-size: 14px; color: #555; min-height: 20px;"></div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Update Payment</button>
+                        <a href="/" class="btn-cancel">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script th:src="@{/js/app.js}"></script>
+    <script th:src="@{/js/edit-payment.js}"></script>
+</body>
+</html>
+

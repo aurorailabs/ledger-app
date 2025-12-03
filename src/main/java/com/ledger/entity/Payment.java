@@ -2,6 +2,7 @@ package com.ledger.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,6 +37,9 @@ public class Payment {
     @Column(name = "transaction_date", nullable = false)
     private LocalDateTime transactionDate;
     
+    @Column(name = "payment_date")
+    private LocalDate paymentDate;
+    
     @Column(name = "balance_after", precision = 19, scale = 2)
     private BigDecimal balanceAfter;
     
@@ -53,6 +57,18 @@ public class Payment {
     
     @Column(name = "grams", precision = 19, scale = 3)
     private BigDecimal grams;
+    
+    @Column(name = "receipt_number", length = 10)
+    private String receiptNumber;
+    
+    @Column(name = "note1", length = 15)
+    private String note1;
+    
+    @Column(name = "note2", columnDefinition = "TEXT")
+    private String note2;
+    
+    @Column(name = "status", length = 10)
+    private String status;
     
     @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ReceiptFile> receiptFiles;
@@ -190,6 +206,46 @@ public class Payment {
     
     public void setReceiptFiles(List<ReceiptFile> receiptFiles) {
         this.receiptFiles = receiptFiles;
+    }
+    
+    public String getReceiptNumber() {
+        return receiptNumber;
+    }
+    
+    public void setReceiptNumber(String receiptNumber) {
+        this.receiptNumber = receiptNumber;
+    }
+    
+    public String getNote1() {
+        return note1;
+    }
+    
+    public void setNote1(String note1) {
+        this.note1 = note1;
+    }
+    
+    public String getNote2() {
+        return note2;
+    }
+    
+    public void setNote2(String note2) {
+        this.note2 = note2;
+    }
+    
+    public LocalDate getPaymentDate() {
+        return paymentDate;
+    }
+    
+    public void setPaymentDate(LocalDate paymentDate) {
+        this.paymentDate = paymentDate;
+    }
+    
+    public String getStatus() {
+        return status;
+    }
+    
+    public void setStatus(String status) {
+        this.status = status;
     }
 }
 

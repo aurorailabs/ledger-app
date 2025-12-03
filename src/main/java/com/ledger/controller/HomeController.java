@@ -105,6 +105,11 @@ public class HomeController {
         return "add-payment";
     }
     
+    @GetMapping("/edit-payment/{id}")
+    public String editPayment(@PathVariable Long id) {
+        return "edit-payment";
+    }
+    
     @GetMapping("/person/{id}")
     public String personDetail(@PathVariable Long id) {
         return "person-detail";

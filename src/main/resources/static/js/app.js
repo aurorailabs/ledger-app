@@ -22,8 +22,10 @@ document.addEventListener('DOMContentLoaded', function() {
         loadStates();
         loadCities();
     } else if (path === '/add-payment') {
-        loadPersonsForDropdown();
+        initializePersonSearchForPayment();
         initializeItemTypeHandler();
+        initializeNote1Counter();
+        initializeDatePicker();
     }
 });
 
@@ -445,25 +447,113 @@ function clearSearch() {
     loadPersons(); // Load all persons
 }
 
-// Load persons for dropdown in add payment form
-async function loadPersonsForDropdown() {
-    const personSelect = document.getElementById('personId');
-    if (!personSelect) return;
+// Initialize person search for add payment form
+let paymentPersonSearchTimeout = null;
+let allPersonsForPayment = [];
+
+function initializePersonSearchForPayment() {
+    const searchInput = document.getElementById('personNameSearch');
+    const suggestionsDiv = document.getElementById('personSuggestions');
     
+    if (!searchInput || !suggestionsDiv) return;
+    
+    // Load all persons initially
+    loadAllPersonsForPayment();
+    
+    // Handle input typing with debounce
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.trim().toLowerCase();
+        
+        // Clear previous timeout
+        if (paymentPersonSearchTimeout) {
+            clearTimeout(paymentPersonSearchTimeout);
+        }
+        
+        // Clear person ID when typing
+        const personIdInput = document.getElementById('personId');
+        if (personIdInput) {
+            personIdInput.value = '';
+        }
+        
+        // Show suggestions only if user is typing (length >= 1)
+        if (searchTerm.length >= 1) {
+            // Debounce: wait 300ms before searching
+            paymentPersonSearchTimeout = setTimeout(() => {
+                searchPersonsForPayment(searchTerm);
+            }, 300);
+        } else {
+            suggestionsDiv.innerHTML = '';
+            suggestionsDiv.style.display = 'none';
+        }
+    });
+    
+    // Handle clicking outside to close suggestions
+    document.addEventListener('click', function(event) {
+        if (!searchInput.contains(event.target) && !suggestionsDiv.contains(event.target)) {
+            suggestionsDiv.style.display = 'none';
+        }
+    });
+}
+
+// Load all persons for payment form
+async function loadAllPersonsForPayment() {
     try {
         const response = await fetch('/api/persons');
-        const persons = await response.json();
-        
-        personSelect.innerHTML = '<option value="">Select Person</option>';
-        persons.forEach(person => {
-            const option = document.createElement('option');
-            option.value = person.id;
-            option.textContent = person.name;
-            personSelect.appendChild(option);
-        });
+        if (!response.ok) {
+            throw new Error('Failed to fetch persons');
+        }
+        allPersonsForPayment = await response.json();
     } catch (error) {
-        console.error('Error loading persons:', error);
-        showAlert('Error loading persons. Please try again.', 'error');
+        console.error('Error loading persons for payment form:', error);
+    }
+}
+
+// Search persons for payment form
+function searchPersonsForPayment(searchTerm) {
+    const suggestionsDiv = document.getElementById('personSuggestions');
+    if (!suggestionsDiv) return;
+    
+    const searchTermLower = searchTerm.toLowerCase();
+    const filteredPersons = allPersonsForPayment.filter(person => 
+        person.name && person.name.toLowerCase().includes(searchTermLower)
+    );
+    
+    if (filteredPersons && filteredPersons.length > 0) {
+        suggestionsDiv.innerHTML = filteredPersons.map(person => {
+            const personId = person.id || '';
+            const personName = person.name || '';
+            // Escape single quotes and double quotes properly
+            const escapedName = personName.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            return `<div class="suggestion-item" onclick="selectPersonForPayment('${personId}', '${escapedName}')">${highlightMatchForPayment(personName, searchTerm)}</div>`;
+        }).join('');
+        suggestionsDiv.style.display = 'block';
+    } else {
+        suggestionsDiv.innerHTML = '<div class="suggestion-item no-results">No matching persons found</div>';
+        suggestionsDiv.style.display = 'block';
+    }
+}
+
+// Highlight matching text in suggestions for payment form
+function highlightMatchForPayment(text, searchTerm) {
+    if (!searchTerm) return text;
+    const regex = new RegExp(`(${searchTerm})`, 'gi');
+    return text.replace(regex, '<strong>$1</strong>');
+}
+
+// Select a person from suggestions for payment form
+function selectPersonForPayment(personId, personName) {
+    const searchInput = document.getElementById('personNameSearch');
+    const suggestionsDiv = document.getElementById('personSuggestions');
+    const personIdInput = document.getElementById('personId');
+    
+    if (searchInput) {
+        searchInput.value = personName;
+    }
+    if (personIdInput) {
+        personIdInput.value = personId;
+    }
+    if (suggestionsDiv) {
+        suggestionsDiv.style.display = 'none';
     }
 }
 
@@ -707,9 +797,169 @@ function initializeItemTypeHandler() {
     }
 }
 
+// Initialize Note 1 character counter
+function initializeNote1Counter() {
+    const note1Input = document.getElementById('note1');
+    if (note1Input) {
+        // Update character count on initial load
+        validateNote1(note1Input);
+        
+        // Also update on input events (already handled by oninput in HTML, but ensure it's working)
+        note1Input.addEventListener('input', function() {
+            validateNote1(this);
+        });
+    }
+}
+
+// Format date from YYYY-MM-DD to DD-MM-YYYY
+function formatDateToDDMMYYYY(dateInput) {
+    if (dateInput.value) {
+        const date = new Date(dateInput.value + 'T00:00:00');
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const year = date.getFullYear();
+        const formattedDate = `${day}-${month}-${year}`;
+        
+        // Store the formatted date in a hidden field or data attribute
+        dateInput.setAttribute('data-formatted-date', formattedDate);
+    }
+}
+
+// Initialize Date Picker with DD-MM-YYYY format
+function initializeDatePicker() {
+    const dateInput = document.getElementById('paymentDate');
+    if (!dateInput) return;
+    
+    // When date is selected, format it
+    dateInput.addEventListener('change', function() {
+        formatDateToDDMMYYYY(this);
+    });
+}
+
+// Validate date input format DD-MM-YYYY
+function validateDateInput(input) {
+    const value = input.value.trim();
+    
+    if (value === '') {
+        input.setCustomValidity('');
+        return true;
+    }
+    
+    // Check format DD-MM-YYYY
+    const datePattern = /^(\d{2})-(\d{2})-(\d{4})$/;
+    if (!datePattern.test(value)) {
+        input.setCustomValidity('Please enter date in DD-MM-YYYY format (e.g., 25-12-2024)');
+        return false;
+    }
+    
+    const parts = value.split('-');
+    const day = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10);
+    const year = parseInt(parts[2], 10);
+    
+    // Validate date
+    if (month < 1 || month > 12) {
+        input.setCustomValidity('Invalid month. Month must be between 01 and 12.');
+        return false;
+    }
+    
+    if (day < 1 || day > 31) {
+        input.setCustomValidity('Invalid day. Day must be between 01 and 31.');
+        return false;
+    }
+    
+    // Check if date is valid
+    const date = new Date(year, month - 1, day);
+    if (date.getDate() !== day || date.getMonth() !== month - 1 || date.getFullYear() !== year) {
+        input.setCustomValidity('Invalid date. Please check the day, month, and year.');
+        return false;
+    }
+    
+    input.setCustomValidity('');
+    return true;
+}
+
+// Validate Receipt Number format
+function validateReceiptNumber(input) {
+    let value = input.value.toUpperCase();
+    input.value = value; // Force uppercase
+    
+    // Remove any non-alphanumeric characters
+    value = value.replace(/[^A-Z0-9]/g, '');
+    input.value = value;
+    
+    // Check if empty (optional field)
+    if (value === '') {
+        input.setCustomValidity('');
+        return true;
+    }
+    
+    // Check total length (1-10 characters)
+    if (value.length < 1 || value.length > 10) {
+        input.setCustomValidity('Receipt number must be 1 to 10 characters long.');
+        return false;
+    }
+    
+    // Validate format: 1-3 letters followed by 1-4 numbers
+    const pattern = /^[A-Z]{1,3}[0-9]{1,4}$/;
+    
+    if (!pattern.test(value)) {
+        input.setCustomValidity('Format: 1-3 uppercase letters followed by 1-4 numbers (e.g., ABC1234, A1234, BB23, CCC1)');
+        return false;
+    }
+    
+    input.setCustomValidity('');
+    return true;
+}
+
+// Validate Note 1 format (alphabets only, max 15 characters)
+function validateNote1(textarea) {
+    let value = textarea.value;
+    
+    // Remove any non-alphabetic characters (keep only A-Z, a-z, and spaces)
+    value = value.replace(/[^A-Za-z\s]/g, '');
+    textarea.value = value;
+    
+    // Update character count
+    const charCount = value.length;
+    const charCountElement = document.getElementById('note1CharCount');
+    if (charCountElement) {
+        charCountElement.textContent = charCount;
+    }
+    
+    // Check if empty (optional field)
+    if (value === '') {
+        textarea.setCustomValidity('');
+        return true;
+    }
+    
+    // Check length (max 15 characters)
+    if (charCount > 15) {
+        // Truncate to 15 characters
+        textarea.value = value.substring(0, 15);
+        if (charCountElement) {
+            charCountElement.textContent = '15';
+        }
+        textarea.setCustomValidity('Note 1 must not exceed 15 characters.');
+        return false;
+    }
+    
+    textarea.setCustomValidity('');
+    return true;
+}
+
 // Submit payment form
 async function submitPaymentForm(event) {
     event.preventDefault();
+    
+    // Validate person is selected
+    const personIdInput = document.getElementById('personId');
+    if (!personIdInput || !personIdInput.value || personIdInput.value.trim() === '') {
+        showAlert('Please select a person', 'error');
+        const personNameSearch = document.getElementById('personNameSearch');
+        if (personNameSearch) personNameSearch.focus();
+        return false;
+    }
     
     // Validate required fields before creating FormData
     const itemTypeSelect = document.getElementById('itemType');
@@ -736,10 +986,75 @@ async function submitPaymentForm(event) {
         }
     }
     
+    // Validate receipt number if provided
+    const receiptNumberInput = document.getElementById('receiptNumber');
+    if (receiptNumberInput && receiptNumberInput.value.trim() !== '') {
+        if (!validateReceiptNumber(receiptNumberInput)) {
+            showAlert(receiptNumberInput.validationMessage || 'Invalid Receipt # format. Format: 1-3 uppercase letters followed by 1-4 numbers (e.g., ABC1234, A1234, BB23, CCC1)', 'error');
+            receiptNumberInput.focus();
+            return false;
+        }
+    }
+    
+    // Get payment date - use formatted date if available, otherwise use the date input value
+    const paymentDateInput = document.getElementById('paymentDate');
+    let paymentDateValue = null;
+    if (paymentDateInput && paymentDateInput.value) {
+        // Get the formatted date from data attribute or format it
+        const formattedDate = paymentDateInput.getAttribute('data-formatted-date');
+        if (formattedDate) {
+            paymentDateValue = formattedDate;
+        } else {
+            // Format the date value
+            const date = new Date(paymentDateInput.value + 'T00:00:00');
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            paymentDateValue = `${day}-${month}-${year}`;
+        }
+    }
+    
+    // Validate Note 1 if provided
+    const note1Input = document.getElementById('note1');
+    if (note1Input && note1Input.value.trim() !== '') {
+        if (!validateNote1(note1Input)) {
+            showAlert(note1Input.validationMessage || 'Note 1 must contain only alphabets and be maximum 15 characters.', 'error');
+            note1Input.focus();
+            return false;
+        }
+    }
+    
     const formData = new FormData();
     formData.append('personId', document.getElementById('personId').value);
     formData.append('type', document.getElementById('paymentType').value);
     formData.append('amount', document.getElementById('amount').value);
+    
+    // Append receipt number if provided
+    if (receiptNumberInput && receiptNumberInput.value.trim() !== '') {
+        formData.append('receiptNumber', receiptNumberInput.value.trim().toUpperCase());
+    }
+    
+    // Append payment date if provided
+    if (paymentDateValue) {
+        formData.append('paymentDate', paymentDateValue);
+    }
+    
+    // Append Note 1 if provided
+    if (note1Input && note1Input.value.trim() !== '') {
+        formData.append('note1', note1Input.value.trim());
+    }
+    
+    // Append Note 2 if provided
+    const note2Input = document.getElementById('note2');
+    if (note2Input && note2Input.value.trim() !== '') {
+        formData.append('note2', note2Input.value.trim());
+    }
+    
+    // Append status if provided
+    const statusInput = document.getElementById('status');
+    if (statusInput && statusInput.value.trim() !== '') {
+        formData.append('status', statusInput.value.trim());
+    }
     
     // Always append itemType (required field, validated above to ensure it's not empty)
     formData.append('itemType', itemTypeValue);
@@ -763,11 +1078,11 @@ async function submitPaymentForm(event) {
     
     if (fileCount > 0) {
         // Validate file count: if files are selected, must be between 2 and 5
-        if (fileCount < 2) {
-            showAlert('If uploading receipt files, please select at least 2 files (or leave empty - all files are optional).', 'error');
-            if (receiptFilesInput) receiptFilesInput.focus();
-            return false;
-        }
+        // if (fileCount < 2) {
+        //     showAlert('If uploading receipt files, please select at least 2 files (or leave empty - all files are optional).', 'error');
+        //     if (receiptFilesInput) receiptFilesInput.focus();
+        //     return false;
+        // }
         
         if (fileCount > 5) {
             showAlert('Maximum 5 receipt files allowed. Please select 2 to 5 files, or leave empty.', 'error');
@@ -917,9 +1232,10 @@ function renderFileList() {
     let warningMessage = '';
     if (selectedReceiptFiles.length > 5) {
         warningMessage = '<div style="color: #e74c3c; margin-bottom: 10px; padding: 8px; background: #ffe6e6; border-radius: 4px;">⚠ Maximum 5 files allowed. Please remove extra files.</div>';
-    } else if (selectedReceiptFiles.length > 0 && selectedReceiptFiles.length < 2) {
-        warningMessage = '<div style="color: #f39c12; margin-bottom: 10px; padding: 8px; background: #fff3cd; border-radius: 4px;">ℹ If uploading files, please select at least 2 files (or leave empty - all files are optional).</div>';
     }
+    // else if (selectedReceiptFiles.length > 0 && selectedReceiptFiles.length < 2) {
+    //     warningMessage = '<div style="color: #f39c12; margin-bottom: 10px; padding: 8px; background: #fff3cd; border-radius: 4px;">ℹ If uploading files, please select at least 2 files (or leave empty - all files are optional).</div>';
+    // }
     
     // Display files with remove buttons
     const fileList = selectedReceiptFiles.map((file, index) => {
