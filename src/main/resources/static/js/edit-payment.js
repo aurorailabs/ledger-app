@@ -285,6 +285,10 @@ function populateForm(payment) {
         console.error('Note2 input not found!');
     } else {
         note2Input.value = payment.note2 || '';
+        // Convert to uppercase when loading existing data
+        if (note2Input.value) {
+            convertNote2ToUppercase(note2Input);
+        }
         console.log('✓ Set note2:', payment.note2 || '(empty)');
     }
     
@@ -417,11 +421,14 @@ function validateReceiptNumber(input) {
     return true;
 }
 
-// Validate Note 1 format (alphabets only, max 15 characters)
+// Validate Note 1 format (allows special characters, max 15 characters) and convert alphabetic characters to uppercase
 function validateNote1(textarea) {
     let value = textarea.value;
     
-    value = value.replace(/[^A-Za-z\s]/g, '');
+    // Convert only alphabetic characters to uppercase, preserve all other characters (special characters, numbers, spaces)
+    value = value.replace(/[a-z]/g, function(match) {
+        return match.toUpperCase();
+    });
     textarea.value = value;
     
     const charCount = value.length;
@@ -439,6 +446,16 @@ function validateNote1(textarea) {
     
     textarea.setCustomValidity('');
     return true;
+}
+
+// Convert Note 2 alphabetic characters to uppercase
+function convertNote2ToUppercase(textarea) {
+    let value = textarea.value;
+    // Convert only alphabetic characters to uppercase, preserve other characters
+    value = value.replace(/[a-z]/g, function(match) {
+        return match.toUpperCase();
+    });
+    textarea.value = value;
 }
 
 // Update file list display
@@ -523,7 +540,7 @@ async function submitUpdatePaymentForm(event) {
     const note1Input = document.getElementById('note1');
     if (note1Input && note1Input.value.trim() !== '') {
         if (!validateNote1(note1Input)) {
-            showAlert(note1Input.validationMessage || 'Note 1 must contain only alphabets and be maximum 15 characters.', 'error');
+            showAlert(note1Input.validationMessage || 'Note 1 must be maximum 15 characters.', 'error');
             note1Input.focus();
             return false;
         }

@@ -65,13 +65,26 @@ async function loadPersonData() {
         
         // Populate form
         document.getElementById('personId').value = person.id;
-        document.getElementById('name').value = person.name || '';
+        const nameInput = document.getElementById('name');
+        nameInput.value = person.name || '';
+        if (nameInput.value) convertNameToUppercase(nameInput);
+        
         document.getElementById('type').value = person.type || '';
         document.getElementById('phoneNumber').value = person.phoneNumber || '';
         document.getElementById('alternativePhoneNumber').value = person.alternativePhoneNumber || '';
-        document.getElementById('houseNumber').value = person.houseNumber || '';
-        document.getElementById('street').value = person.street || '';
-        document.getElementById('nearbyLocation').value = person.nearbyLocation || '';
+        
+        const houseNumberInput = document.getElementById('houseNumber');
+        houseNumberInput.value = person.houseNumber || '';
+        if (houseNumberInput.value) convertAlphanumericToUppercase(houseNumberInput);
+        
+        const streetInput = document.getElementById('street');
+        streetInput.value = person.street || '';
+        if (streetInput.value) convertAlphanumericToUppercase(streetInput);
+        
+        const nearbyLocationInput = document.getElementById('nearbyLocation');
+        nearbyLocationInput.value = person.nearbyLocation || '';
+        if (nearbyLocationInput.value) convertAlphanumericToUppercase(nearbyLocationInput);
+        
         document.getElementById('state').value = person.state || '';
         document.getElementById('district').value = person.district || '';
         document.getElementById('pinCode').value = person.pinCode || '';

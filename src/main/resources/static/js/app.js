@@ -912,12 +912,14 @@ function validateReceiptNumber(input) {
     return true;
 }
 
-// Validate Note 1 format (alphabets only, max 15 characters)
+// Validate Note 1 format (allows special characters, max 15 characters) and convert alphabetic characters to uppercase
 function validateNote1(textarea) {
     let value = textarea.value;
     
-    // Remove any non-alphabetic characters (keep only A-Z, a-z, and spaces)
-    value = value.replace(/[^A-Za-z\s]/g, '');
+    // Convert only alphabetic characters to uppercase, preserve all other characters (special characters, numbers, spaces)
+    value = value.replace(/[a-z]/g, function(match) {
+        return match.toUpperCase();
+    });
     textarea.value = value;
     
     // Update character count
@@ -946,6 +948,16 @@ function validateNote1(textarea) {
     
     textarea.setCustomValidity('');
     return true;
+}
+
+// Convert Note 2 alphabetic characters to uppercase
+function convertNote2ToUppercase(textarea) {
+    let value = textarea.value;
+    // Convert only alphabetic characters to uppercase, preserve other characters
+    value = value.replace(/[a-z]/g, function(match) {
+        return match.toUpperCase();
+    });
+    textarea.value = value;
 }
 
 // Submit payment form
@@ -1018,7 +1030,7 @@ async function submitPaymentForm(event) {
     const note1Input = document.getElementById('note1');
     if (note1Input && note1Input.value.trim() !== '') {
         if (!validateNote1(note1Input)) {
-            showAlert(note1Input.validationMessage || 'Note 1 must contain only alphabets and be maximum 15 characters.', 'error');
+            showAlert(note1Input.validationMessage || 'Note 1 must be maximum 15 characters.', 'error');
             note1Input.focus();
             return false;
         }
@@ -1303,5 +1315,25 @@ function previewPhoto(event) {
             photoPlaceholder.style.display = 'block';
         }
     }
+}
+
+// Convert Name field to uppercase (alphabetic characters only)
+function convertNameToUppercase(input) {
+    let value = input.value;
+    // Remove any non-alphabetic characters (keep only A-Z, a-z, and spaces)
+    value = value.replace(/[^A-Za-z\s]/g, '');
+    // Convert all alphabetic characters to uppercase
+    value = value.toUpperCase();
+    input.value = value;
+}
+
+// Convert alphanumeric fields to uppercase (City, Street, House Number, Near by Location)
+function convertAlphanumericToUppercase(input) {
+    let value = input.value;
+    // Convert only alphabetic characters to uppercase, preserve numbers and other characters
+    value = value.replace(/[a-z]/g, function(match) {
+        return match.toUpperCase();
+    });
+    input.value = value;
 }
 

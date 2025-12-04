@@ -48,17 +48,17 @@
                     
                     <div class="form-group">
                         <label for="name">Name *</label>
-                        <input type="text" id="name" name="name" required>
+                        <input type="text" id="name" name="name" required oninput="convertNameToUppercase(this)">
                     </div>
 
                     <div class="form-group">
                         <label for="type">Type *</label>
                         <select id="type" name="type" required>
                             <option value="">Select Type</option>
-                            <option value="FRIEND">Friend</option>
-                            <option value="WORKER">Worker</option>
-                            <option value="CUSTOMER">Customer</option>
-                            <option value="OTHER">Other</option>
+                            <option value="FRIEND">FRIEND</option>
+                            <option value="WORKER">WORKER</option>
+                            <option value="CUSTOMER">CUSTOMER</option>
+                            <option value="OTHER">OTHER</option>
                         </select>
                     </div>
 
@@ -84,7 +84,7 @@
                             <select id="city" name="city" style="flex: 1;">
                                 <option value="">Select City</option>
                             </select>
-                            <input type="text" id="newCityInput" placeholder="Enter new city" style="flex: 1; display: none;">
+                            <input type="text" id="newCityInput" placeholder="Enter new city" style="flex: 1; display: none;" oninput="convertAlphanumericToUppercase(this)">
                             <button type="button" id="addCityBtn" class="btn-add-city" onclick="showAddCityInput()">Add</button>
                             <button type="button" id="saveCityBtn" class="btn-save-city" onclick="saveNewCity()" style="display: none;">Save</button>
                             <button type="button" id="cancelCityBtn" class="btn-cancel-city" onclick="cancelAddCity()" style="display: none;">Cancel</button>
@@ -93,17 +93,17 @@
 
                     <div class="form-group">
                         <label for="houseNumber">House Number</label>
-                        <input type="text" id="houseNumber" name="houseNumber">
+                        <input type="text" id="houseNumber" name="houseNumber" oninput="convertAlphanumericToUppercase(this)">
                     </div>
 
                     <div class="form-group">
                         <label for="street">Street</label>
-                        <input type="text" id="street" name="street">
+                        <input type="text" id="street" name="street" oninput="convertAlphanumericToUppercase(this)">
                     </div>
 
                     <div class="form-group">
                         <label for="nearbyLocation">Near by Location</label>
-                        <input type="text" id="nearbyLocation" name="nearbyLocation">
+                        <input type="text" id="nearbyLocation" name="nearbyLocation" oninput="convertAlphanumericToUppercase(this)">
                     </div>
 
                     <div class="form-group">
@@ -131,7 +131,7 @@
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" class="btn-submit">Update Person</button>
+                        <button type="submit" class="btn-submit">Update </button>
                         <a href="/persons" class="btn-cancel">Cancel</a>
                     </div>
                 </form>

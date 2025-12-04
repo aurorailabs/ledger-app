@@ -93,12 +93,12 @@ public class PaymentController {
                 }
             }
             
-            // Validate Note 1 if provided (alphabets only, max 15 characters)
+            // Validate Note 1 if provided (allows special characters, max 15 characters)
             String finalNote1 = null;
             if (note1 != null && !note1.trim().isEmpty()) {
                 String trimmedNote1 = note1.trim();
-                // Remove any non-alphabetic characters (keep only letters and spaces)
-                trimmedNote1 = trimmedNote1.replaceAll("[^A-Za-z\\s]", "");
+                // Convert alphabetic characters to uppercase, preserve all other characters
+                trimmedNote1 = trimmedNote1.toUpperCase();
                 // Check length
                 if (trimmedNote1.length() > 15) {
                     logger.error("Note 1 must not exceed 15 characters");
@@ -107,10 +107,20 @@ public class PaymentController {
                 finalNote1 = trimmedNote1;
             }
             
-            // Process Note 2 (no validation, just trim)
+            // Process Note 2 (convert alphabetic characters to uppercase, preserve all other characters)
             String finalNote2 = null;
             if (note2 != null && !note2.trim().isEmpty()) {
-                finalNote2 = note2.trim();
+                String trimmedNote2 = note2.trim();
+                // Convert only alphabetic characters to uppercase, preserve other characters
+                StringBuilder sb = new StringBuilder();
+                for (char c : trimmedNote2.toCharArray()) {
+                    if (Character.isLowerCase(c)) {
+                        sb.append(Character.toUpperCase(c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+                finalNote2 = sb.toString();
             }
             
             // Process status (validate it's either OPEN or CLOSED if provided)
@@ -216,11 +226,12 @@ public class PaymentController {
                 }
             }
             
-            // Validate Note 1 if provided
+            // Validate Note 1 if provided (allows special characters, max 15 characters)
             String finalNote1 = null;
             if (note1 != null && !note1.trim().isEmpty()) {
                 String trimmedNote1 = note1.trim();
-                trimmedNote1 = trimmedNote1.replaceAll("[^A-Za-z\\s]", "");
+                // Convert alphabetic characters to uppercase, preserve all other characters
+                trimmedNote1 = trimmedNote1.toUpperCase();
                 if (trimmedNote1.length() > 15) {
                     logger.error("Note 1 must not exceed 15 characters");
                     return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
@@ -228,10 +239,20 @@ public class PaymentController {
                 finalNote1 = trimmedNote1;
             }
             
-            // Process Note 2
+            // Process Note 2 (convert alphabetic characters to uppercase, preserve all other characters)
             String finalNote2 = null;
             if (note2 != null && !note2.trim().isEmpty()) {
-                finalNote2 = note2.trim();
+                String trimmedNote2 = note2.trim();
+                // Convert only alphabetic characters to uppercase, preserve other characters
+                StringBuilder sb = new StringBuilder();
+                for (char c : trimmedNote2.toCharArray()) {
+                    if (Character.isLowerCase(c)) {
+                        sb.append(Character.toUpperCase(c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+                finalNote2 = sb.toString();
             }
             
             // Process status

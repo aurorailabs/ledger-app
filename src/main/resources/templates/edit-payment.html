@@ -57,8 +57,8 @@
                         <label for="paymentType">Type *</label>
                         <select id="paymentType" name="paymentType" required>
                             <option value="">Select Type</option>
-                            <option value="DEBIT">Debit</option>
-                            <option value="CREDIT">Credit</option>
+                            <option value="DEBIT">DEBIT</option>
+                            <option value="CREDIT">CREDIT</option>
                         </select>
                     </div>
 
@@ -123,7 +123,8 @@
                     <div class="form-group">
                         <label for="note2">Note 2</label>
                         <textarea id="note2" name="note2" rows="5" 
-                                  placeholder="Enter note 2" style="height: 87px; width: 542px;"></textarea>
+                                  placeholder="Enter note 2" 
+                                  oninput="convertNote2ToUppercase(this)" style="height: 87px; width: 542px;"></textarea>
                         <small style="color: #666; display: block; margin-top: 5px;">
                             <!-- No character limit. -->
                         </small>
