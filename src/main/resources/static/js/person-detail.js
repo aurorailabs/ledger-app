@@ -177,7 +177,7 @@ async function loadPaymentSummary() {
             renderPaymentsTable(data.payments);
         } else {
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -225,6 +225,9 @@ function renderPaymentsTable(payments) {
         
         // Handle status - show from DB or default to '-'
         const status = payment.status && payment.status.trim() !== '' ? payment.status : '-';
+        
+        // Handle note1 - show from DB or default to '-'
+        const note1 = payment.note1 && payment.note1.trim() !== '' ? payment.note1 : '-';
         
         // Handle itemType - check both itemType and item_type for compatibility
         let itemType = payment.itemType || payment.item_type;
@@ -298,6 +301,7 @@ function renderPaymentsTable(payments) {
                 <td style="text-align: center;">${itemType}</td>
                 <td style="text-align: right;">${gramsDisplay}</td>
                 <td style="text-align: center;">${status}</td>
+                <td>${note1}</td>
                 <td style="word-wrap: break-word; max-width: 300px;">${uploadedFile}</td>
             </tr>
         `;

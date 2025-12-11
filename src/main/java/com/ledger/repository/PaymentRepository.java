@@ -67,5 +67,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
            "ORDER BY transaction_date DESC", nativeQuery = true)
     List<Payment> findByDateRangeNative(@Param("fromDate") java.time.LocalDateTime fromDate,
                                          @Param("toDate") java.time.LocalDateTime toDate);
+    
+    // Check if person has any payments
+    @Query("SELECT COUNT(p) > 0 FROM Payment p WHERE p.person.id = :personId")
+    boolean existsByPersonId(@Param("personId") Long personId);
 }
 

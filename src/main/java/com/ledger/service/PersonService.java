@@ -158,6 +158,7 @@ public class PersonService {
             logger.debug("Person ID={}, City={}, Street={}", person.getId(), cityValue, person.getStreet());
             summary.setCity(cityValue);
             summary.setGoldBalance(goldBalance);
+            summary.setHasPayments(!payments.isEmpty());
             return summary;
         });
     }
@@ -213,6 +214,7 @@ public class PersonService {
             logger.debug("SEARCH: Person ID={}, City={}, Street={}", person.getId(), cityValue, person.getStreet());
             summary.setCity(cityValue);
             summary.setGoldBalance(goldBalance);
+            summary.setHasPayments(!payments.isEmpty());
             return summary;
         }).collect(Collectors.toList());
         
@@ -260,6 +262,7 @@ public class PersonService {
             summary.setDistrict(person.getDistrict());
             summary.setCity(person.getCity());
             summary.setGoldBalance(goldBalance);
+            summary.setHasPayments(!payments.isEmpty());
             return summary;
         });
     }
@@ -328,6 +331,13 @@ public class PersonService {
     public void softDeletePerson(Long id) {
         Person person = personRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + id));
+        
+        // Check if person has any payments
+        boolean hasPayments = paymentRepository.existsByPersonId(id);
+        if (hasPayments) {
+            throw new RuntimeException("Cannot delete person. This person has associated payment records.");
+        }
+        
         person.setDeleted(true);
         personRepository.save(person);
     }

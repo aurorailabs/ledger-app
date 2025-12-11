@@ -290,7 +290,7 @@ async function getHistory(event) {
                 const message = data && data.personName 
                     ? `No payments found for ${data.personName} in the selected date range (${fromDate} to ${toDate}). Please try expanding the date range.`
                     : 'No payments found for the selected date range. Please try expanding the date range.';
-                tableBody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 40px;">${message}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
             }
             // Still show summary cards even if no payments
@@ -362,7 +362,7 @@ function renderPaymentsTable(payments) {
     
     if (!payments || !Array.isArray(payments)) {
         console.error('Invalid payments data:', payments);
-        tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
         return;
     }
     
@@ -373,7 +373,7 @@ function renderPaymentsTable(payments) {
     }
     
     if (payments.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
         return;
     }
     
@@ -413,6 +413,40 @@ function renderPaymentsTable(payments) {
             // Get status
             const status = payment.status && payment.status.trim() !== '' ? payment.status : '-';
             
+            // Handle note1 - show from DB or default to '-'
+            const note1 = payment.note1 && payment.note1.trim() !== '' ? payment.note1 : '-';
+            
+            // Handle receipt files - show download links separated by commas
+            let receiptFiles = 'N/A';
+            let receiptFilesArray = null;
+            if (payment.receiptFiles && Array.isArray(payment.receiptFiles) && payment.receiptFiles.length > 0) {
+                receiptFilesArray = payment.receiptFiles;
+            } else if (payment.receipt_files && Array.isArray(payment.receipt_files) && payment.receipt_files.length > 0) {
+                receiptFilesArray = payment.receipt_files;
+            }
+            
+            if (receiptFilesArray && receiptFilesArray.length > 0) {
+                const receiptFileLinks = receiptFilesArray
+                    .filter(rf => rf != null && (rf.fileName || rf.file_name))
+                    .map((rf) => {
+                        const fileName = (rf.fileName || rf.file_name || 'File').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        const fileId = rf.id || rf.receiptFileId || rf.receipt_file_id;
+                        if (fileId) {
+                            return `<a href="#" class="file-link" onclick="downloadReceiptFile(${fileId}, event); return false;" style="color: #3498db; text-decoration: underline; cursor: pointer; white-space: nowrap;">${fileName}</a>`;
+                        }
+                        return fileName;
+                    })
+                    .filter(link => link && link.trim() !== '');
+                
+                if (receiptFileLinks.length > 0) {
+                    receiptFiles = receiptFileLinks.join(', ');
+                }
+            } else if (payment.fileName) {
+                // Fallback to old single file if receiptFiles not available
+                const fileName = payment.fileName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                receiptFiles = `<a href="#" class="file-link" onclick="downloadPaymentFile(${payment.id}, event); return false;" style="color: #3498db; text-decoration: underline; cursor: pointer;">${fileName}</a>`;
+            }
+            
             // Calculate gold grams - only for GOLD item type
             let goldGrams = '0.000';
             const itemType = payment.itemType || payment.item_type;
@@ -435,13 +469,15 @@ function renderPaymentsTable(payments) {
                     <td style="text-align: right;">${creditAmount}</td>
                     <td style="text-align: right;">${goldGrams}</td>
                     <td style="text-align: center;">${status}</td>
+                    <td>${note1}</td>
+                    <td style="word-wrap: break-word; max-width: 300px;">${receiptFiles}</td>
                 </tr>
             `;
         } catch (error) {
             console.error('Error rendering payment at index', index, ':', error, payment);
             return `
                 <tr>
-                    <td colspan="10" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
+                    <td colspan="12" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
             </tr>
         `;
         }

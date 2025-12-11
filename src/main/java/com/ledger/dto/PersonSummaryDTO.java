@@ -18,6 +18,7 @@ public class PersonSummaryDTO {
     private String district;
     private String city;
     private BigDecimal goldBalance;
+    private Boolean hasPayments;
     
     public PersonSummaryDTO() {
     }
@@ -130,6 +131,14 @@ public class PersonSummaryDTO {
     
     public void setGoldBalance(BigDecimal goldBalance) {
         this.goldBalance = goldBalance;
+    }
+    
+    public Boolean getHasPayments() {
+        return hasPayments;
+    }
+    
+    public void setHasPayments(Boolean hasPayments) {
+        this.hasPayments = hasPayments;
     }
 }
 

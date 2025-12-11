@@ -180,7 +180,8 @@ public class PaymentController {
             @RequestParam(value = "note1", required = false) String note1,
             @RequestParam(value = "note2", required = false) String note2,
             @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "receiptFiles", required = false) List<MultipartFile> receiptFiles) {
+            @RequestParam(value = "receiptFiles", required = false) List<MultipartFile> receiptFiles,
+            @RequestParam(value = "receiptFileIdsToDelete", required = false) List<Long> receiptFileIdsToDelete) {
         try {
             // Validate itemType (required field)
             if (itemType == null || itemType.trim().isEmpty()) {
@@ -276,7 +277,8 @@ public class PaymentController {
             }
             
             PaymentType paymentType = PaymentType.valueOf(type.toUpperCase());
-            PaymentDTO payment = paymentService.updatePayment(paymentId, personId, paymentType, amount, finalItemType, grams, finalReceiptNumber, finalPaymentDate, finalNote1, finalNote2, finalStatus, receiptFiles);
+            logger.debug("Updating payment ID: {}, receiptFileIdsToDelete: {}", paymentId, receiptFileIdsToDelete);
+            PaymentDTO payment = paymentService.updatePayment(paymentId, personId, paymentType, amount, finalItemType, grams, finalReceiptNumber, finalPaymentDate, finalNote1, finalNote2, finalStatus, receiptFiles, receiptFileIdsToDelete);
             return new ResponseEntity<>(payment, HttpStatus.OK);
         } catch (Exception e) {
             logger.error("Error updating payment: {}", e.getMessage(), e);

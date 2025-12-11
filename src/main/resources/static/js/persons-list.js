@@ -127,6 +127,18 @@ function renderPersonsTable(persons) {
         const city = (person.city !== undefined && person.city !== null) ? person.city : 'N/A';
         const phoneNumber = person.phoneNumber || 'N/A';
         
+        const hasPayments = person.hasPayments === true;
+        const deleteButtonDisabled = hasPayments ? 'disabled' : '';
+        const deleteButtonStyle = hasPayments 
+            ? 'background: #95a5a6; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: not-allowed; opacity: 0.6;' 
+            : 'background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;';
+        const deleteButtonTitle = hasPayments 
+            ? 'Cannot delete person with associated payments' 
+            : 'Delete';
+        const deleteButtonOnClick = hasPayments 
+            ? '' 
+            : `onclick="deletePerson(${person.personId}, '${personName.replace(/'/g, "\\'")}')"`;
+        
         return `
             <tr>
                 <td>${personName}</td>
@@ -135,7 +147,7 @@ function renderPersonsTable(persons) {
                 <td>${phoneNumber}</td>
                 <td>
                     <button class="btn-edit" onclick="editPerson(${person.personId})" title="Edit" style="background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-right: 5px;">Edit</button>
-                    <button class="btn-delete" onclick="deletePerson(${person.personId}, '${personName.replace(/'/g, "\\'")}')" title="Delete" style="background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">Delete</button>
+                    <button class="btn-delete" ${deleteButtonOnClick} title="${deleteButtonTitle}" style="${deleteButtonStyle}" ${deleteButtonDisabled}>Delete</button>
                 </td>
             </tr>
         `;
@@ -264,7 +276,10 @@ async function deletePerson(personId, personName) {
             showPersonsAlert('Person deleted successfully!', 'success');
             loadPersonsList(personsListCurrentSearchTerm);
         } else {
-            showPersonsAlert('Error deleting person. Please try again.', 'error');
+            // Try to get error message from response
+            const errorText = await response.text();
+            const errorMessage = errorText || 'Error deleting person. Please try again.';
+            showPersonsAlert(errorMessage, 'error');
         }
     } catch (error) {
         console.error('Error deleting person:', error);

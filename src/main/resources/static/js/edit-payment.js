@@ -1,5 +1,9 @@
 // Initialize on page load
 // Note: selectedReceiptFiles is declared globally in app.js, so we use that one
+// Track existing receipt files and files to delete
+let existingReceiptFiles = [];
+let receiptFileIdsToDelete = [];
+
 document.addEventListener('DOMContentLoaded', async function() {
     console.log('Edit payment page loaded');
     initializeSidebar();
@@ -292,6 +296,18 @@ function populateForm(payment) {
         console.log('✓ Set note2:', payment.note2 || '(empty)');
     }
     
+    // Load existing receipt files
+    existingReceiptFiles = [];
+    receiptFileIdsToDelete = [];
+    if (payment.receiptFiles && payment.receiptFiles.length > 0) {
+        existingReceiptFiles = payment.receiptFiles.map(rf => ({
+            id: rf.id,
+            fileName: rf.fileName
+        }));
+        console.log('✓ Loaded existing receipt files:', existingReceiptFiles.length);
+    }
+    renderExistingReceiptFiles();
+    
     console.log('=== Form population completed ===');
 }
 
@@ -458,33 +474,118 @@ function convertNote2ToUppercase(textarea) {
     textarea.value = value;
 }
 
+// Render existing receipt files with view and remove options
+function renderExistingReceiptFiles() {
+    const fileListDiv = document.getElementById('fileList');
+    if (!fileListDiv) return;
+    
+    let html = '';
+    
+    // Display existing files (not marked for deletion)
+    const remainingFiles = existingReceiptFiles.filter(rf => !receiptFileIdsToDelete.includes(rf.id));
+    if (remainingFiles.length > 0) {
+        html += '<div style="margin-top: 10px;"><strong>Existing Receipt Files:</strong>';
+        remainingFiles.forEach(rf => {
+            const fileName = (rf.fileName || 'File').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            html += `<div style="margin: 8px 0; padding: 10px; background: #e8f4f8; border: 1px solid #bee5eb; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="flex: 1; color: #333; font-weight: 500;">${fileName}</span>
+                <a href="/api/payments/receipt-files/${rf.id}" target="_blank" style="background: #3498db; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500; text-decoration: none; margin-right: 5px;">Download</a>
+                <button type="button" onclick="removeExistingReceiptFile(${rf.id})" style="background: #e74c3c; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;">Remove</button>
+            </div>`;
+        });
+        html += '</div>';
+    }
+    
+    // Display new files selected for upload
+    if (typeof selectedReceiptFiles !== 'undefined' && selectedReceiptFiles.length > 0) {
+        html += '<div style="margin-top: 15px;"><strong>New Files to Upload:</strong>';
+        selectedReceiptFiles.forEach((file, index) => {
+            const fileName = file.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            html += `<div style="margin: 8px 0; padding: 10px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="flex: 1; color: #333; font-weight: 500;">${fileName}</span>
+                <span style="color: #666; margin: 0 10px; font-size: 12px;">(${(file.size / 1024).toFixed(2)} KB)</span>
+                <button type="button" onclick="removeNewFile(${index})" style="background: #e74c3c; color: white; border: none; padding: 6px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;">Remove</button>
+            </div>`;
+        });
+        html += '</div>';
+    }
+    
+    // Check total count
+    const totalCount = remainingFiles.length + (typeof selectedReceiptFiles !== 'undefined' ? selectedReceiptFiles.length : 0);
+    if (totalCount > 5) {
+        html = '<div style="color: #e74c3c; margin-bottom: 10px; padding: 8px; background: #ffe6e6; border-radius: 4px;">⚠ Maximum 5 files allowed. Please remove some files first.</div>' + html;
+    }
+    
+    fileListDiv.innerHTML = html;
+}
+
+// Remove existing receipt file (mark for deletion)
+function removeExistingReceiptFile(receiptFileId) {
+    if (!receiptFileIdsToDelete.includes(receiptFileId)) {
+        receiptFileIdsToDelete.push(receiptFileId);
+    }
+    renderExistingReceiptFiles();
+}
+
+// Remove new file from upload list
+function removeNewFile(index) {
+    if (typeof selectedReceiptFiles !== 'undefined' && index >= 0 && index < selectedReceiptFiles.length) {
+        selectedReceiptFiles.splice(index, 1);
+        
+        // Update the file input
+        const receiptFilesInput = document.getElementById('receiptFiles');
+        if (receiptFilesInput) {
+            const dataTransfer = new DataTransfer();
+            selectedReceiptFiles.forEach(file => {
+                dataTransfer.items.add(file);
+            });
+            receiptFilesInput.files = dataTransfer.files;
+            receiptFilesInput.value = '';
+        }
+    }
+    renderExistingReceiptFiles();
+}
+
 // Update file list display
 // Note: This function uses the global selectedReceiptFiles from app.js
 function updateFileList() {
     const fileInput = document.getElementById('receiptFiles');
-    const fileList = document.getElementById('fileList');
     
-    if (!fileInput || !fileList) return;
+    if (!fileInput) return;
     
     // Use the global selectedReceiptFiles from app.js (declared there)
     if (typeof selectedReceiptFiles !== 'undefined') {
-        selectedReceiptFiles.length = 0; // Clear existing
-        selectedReceiptFiles.push(...Array.from(fileInput.files));
+        const newFiles = Array.from(fileInput.files);
+        
+        // Check total count
+        const remainingFiles = existingReceiptFiles.filter(rf => !receiptFileIdsToDelete.includes(rf.id));
+        const totalCount = remainingFiles.length + selectedReceiptFiles.length + newFiles.length;
+        
+        if (totalCount > 5) {
+            showAlert('Maximum 5 files allowed. Please remove some files first.', 'error');
+            fileInput.value = '';
+            renderExistingReceiptFiles();
+            return;
+        }
+        
+        // Add new files to existing list (avoid duplicates)
+        newFiles.forEach(newFile => {
+            const isDuplicate = selectedReceiptFiles.some(existingFile => 
+                existingFile.name === newFile.name && existingFile.size === newFile.size
+            );
+            if (!isDuplicate) {
+                selectedReceiptFiles.push(newFile);
+            }
+        });
+        
+        // Clear the input field display
+        fileInput.value = '';
     } else {
         // Fallback if app.js hasn't loaded yet (shouldn't happen)
         window.selectedReceiptFiles = Array.from(fileInput.files);
     }
     
-    let fileListHTML = '';
-    if (selectedReceiptFiles.length > 0) {
-        fileListHTML = '<div style="margin-top: 10px;"><strong>Selected files:</strong><ul style="margin: 5px 0; padding-left: 20px;">';
-        selectedReceiptFiles.forEach((file, index) => {
-            fileListHTML += `<li>${file.name} (${(file.size / 1024).toFixed(2)} KB)</li>`;
-        });
-        fileListHTML += '</ul></div>';
-    }
-    
-    fileList.innerHTML = fileListHTML;
+    renderExistingReceiptFiles();
 }
 
 // Submit update payment form
@@ -584,23 +685,33 @@ async function submitUpdatePaymentForm(event) {
     }
     
     const receiptFilesInput = document.getElementById('receiptFiles');
-    // Use the global selectedReceiptFiles from app.js
-    const fileCount = (typeof selectedReceiptFiles !== 'undefined' ? selectedReceiptFiles.length : 0);
     
-    if (fileCount > 0) {
-        if (fileCount > 5) {
-            showAlert('Maximum 5 receipt files allowed. Please select 1 to 5 files, or leave empty.', 'error');
-            if (receiptFilesInput) receiptFilesInput.focus();
-            return false;
-        }
-        
-        // Use files from input directly or from selectedReceiptFiles array
+    // Check total file count (existing files not deleted + new files)
+    const remainingFiles = existingReceiptFiles.filter(rf => !receiptFileIdsToDelete.includes(rf.id));
+    const newFileCount = (typeof selectedReceiptFiles !== 'undefined' ? selectedReceiptFiles.length : 0);
+    const totalCount = remainingFiles.length + newFileCount;
+    
+    if (totalCount > 5) {
+        showAlert('Maximum 5 receipt files allowed. Please remove some files first.', 'error');
+        if (receiptFilesInput) receiptFilesInput.focus();
+        return false;
+    }
+    
+    // Append new files to upload
+    if (newFileCount > 0) {
         const filesToAppend = (typeof selectedReceiptFiles !== 'undefined' && selectedReceiptFiles.length > 0) 
             ? selectedReceiptFiles 
             : Array.from(receiptFilesInput.files);
         
         filesToAppend.forEach(file => {
             formData.append('receiptFiles', file);
+        });
+    }
+    
+    // Append receipt file IDs to delete
+    if (receiptFileIdsToDelete.length > 0) {
+        receiptFileIdsToDelete.forEach(fileId => {
+            formData.append('receiptFileIdsToDelete', fileId);
         });
     }
     

@@ -150,7 +150,8 @@ public class PaymentService {
     
     public PaymentDTO updatePayment(Long paymentId, Long personId, PaymentType type, BigDecimal amount, 
                                     String itemType, BigDecimal grams, String receiptNumber, LocalDate paymentDate, 
-                                    String note1, String note2, String status, List<MultipartFile> receiptFiles) throws IOException {
+                                    String note1, String note2, String status, List<MultipartFile> receiptFiles, 
+                                    List<Long> receiptFileIdsToDelete) throws IOException {
         logger.debug("Updating payment ID: {}", paymentId);
         
         Payment payment = paymentRepository.findById(paymentId)
@@ -158,6 +159,17 @@ public class PaymentService {
         
         Person person = personRepository.findById(personId)
             .orElseThrow(() -> new RuntimeException("Person not found with id: " + personId));
+        
+        // Initialize receiptFiles list to ensure it's loaded
+        try {
+            List<com.ledger.entity.ReceiptFile> existingReceiptFiles = payment.getReceiptFiles();
+            if (existingReceiptFiles != null) {
+                existingReceiptFiles.size(); // Force initialization of lazy-loaded collection
+                logger.debug("Payment ID {} has {} receipt files before update", paymentId, existingReceiptFiles.size());
+            }
+        } catch (Exception e) {
+            logger.warn("Could not initialize receiptFiles for payment ID {}: {}", paymentId, e.getMessage());
+        }
         
         // Update payment fields
         payment.setPerson(person);
@@ -212,7 +224,55 @@ public class PaymentService {
             : currentBalance.subtract(amount);
         payment.setBalanceAfter(newBalance);
         
-        // Save updated payment
+        // Delete receipt files if IDs are provided (do this BEFORE saving payment to avoid stale references)
+        if (receiptFileIdsToDelete != null && !receiptFileIdsToDelete.isEmpty()) {
+            logger.debug("Deleting {} receipt files for payment ID {}", receiptFileIdsToDelete.size(), paymentId);
+            for (Long receiptFileId : receiptFileIdsToDelete) {
+                try {
+                    com.ledger.entity.ReceiptFile receiptFile = receiptFileRepository.findById(receiptFileId)
+                        .orElse(null);
+                    if (receiptFile != null) {
+                        // Verify the receipt file belongs to this payment
+                        Long filePaymentId = receiptFile.getPayment() != null ? receiptFile.getPayment().getId() : null;
+                        if (filePaymentId != null && filePaymentId.equals(paymentId)) {
+                            // Remove from payment's receiptFiles list if loaded
+                            List<com.ledger.entity.ReceiptFile> paymentReceiptFiles = payment.getReceiptFiles();
+                            if (paymentReceiptFiles != null) {
+                                paymentReceiptFiles.removeIf(rf -> rf.getId() != null && rf.getId().equals(receiptFileId));
+                            }
+                            
+                            // Delete the physical file
+                            if (receiptFile.getFilePath() != null) {
+                                try {
+                                    Path filePath = Paths.get(receiptFile.getFilePath());
+                                    if (Files.exists(filePath)) {
+                                        Files.delete(filePath);
+                                        logger.debug("Deleted receipt file from filesystem: {}", receiptFile.getFilePath());
+                                    }
+                                } catch (IOException e) {
+                                    logger.warn("Failed to delete receipt file from filesystem: {}, error: {}", receiptFile.getFilePath(), e.getMessage());
+                                }
+                            }
+                            
+                            // Delete from database
+                            receiptFileRepository.delete(receiptFile);
+                            logger.info("Deleted receipt file entity with ID: {} for payment ID: {}", receiptFileId, paymentId);
+                        } else {
+                            logger.warn("Receipt file ID {} does not belong to payment ID {}, skipping deletion", receiptFileId, paymentId);
+                        }
+                    } else {
+                        logger.warn("Receipt file with ID {} not found, skipping deletion", receiptFileId);
+                    }
+                } catch (Exception e) {
+                    logger.error("Error deleting receipt file with ID {}: {}", receiptFileId, e.getMessage(), e);
+                }
+            }
+            // Flush after all deletions to ensure they're committed
+            receiptFileRepository.flush();
+            logger.info("Successfully processed deletion of {} receipt file(s) for payment ID {}", receiptFileIdsToDelete.size(), paymentId);
+        }
+        
+        // Save updated payment (after deleting receipt files)
         Payment savedPayment = paymentRepository.save(payment);
         
         // Handle receipt files if provided (add new ones, existing ones remain)
@@ -795,6 +855,8 @@ public class PaymentService {
         html.append("<th style='text-align: right;'>Credit Amount</th>");
         html.append("<th style='text-align: right;'>Gold (grams)</th>");
         html.append("<th style='text-align: center;'>Status</th>");
+        html.append("<th>Note 1</th>");
+        html.append("<th>Receipt Files</th>");
         html.append("</tr></thead>");
         html.append("<tbody>");
         
@@ -844,10 +906,30 @@ public class PaymentService {
                 String statusStr = payment.getStatus() != null && !payment.getStatus().trim().isEmpty() ? escapeHtml(payment.getStatus()) : "-";
                 html.append("<td style='text-align: center;'>").append(statusStr).append("</td>");
                 
+                // Note 1
+                String note1 = payment.getNote1() != null && !payment.getNote1().trim().isEmpty() ? escapeHtml(payment.getNote1()) : "-";
+                html.append("<td>").append(note1).append("</td>");
+                
+                // Receipt Files (just file names, comma-separated)
+                String receiptFilesStr = "-";
+                if (payment.getReceiptFiles() != null && !payment.getReceiptFiles().isEmpty()) {
+                    List<String> fileNames = payment.getReceiptFiles().stream()
+                        .filter(rf -> rf != null && rf.getFileName() != null && !rf.getFileName().trim().isEmpty())
+                        .map(rf -> escapeHtml(rf.getFileName()))
+                        .collect(Collectors.toList());
+                    if (!fileNames.isEmpty()) {
+                        receiptFilesStr = String.join(", ", fileNames);
+                    }
+                } else if (payment.getFileName() != null && !payment.getFileName().trim().isEmpty()) {
+                    // Fallback to old single file if receiptFiles not available
+                    receiptFilesStr = escapeHtml(payment.getFileName());
+                }
+                html.append("<td>").append(receiptFilesStr).append("</td>");
+                
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='10' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='12' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");
@@ -919,6 +1001,8 @@ public class PaymentService {
         html.append("<th style='text-align: right;'>Credit Amount</th>");
         html.append("<th style='text-align: right;'>Gold (grams)</th>");
         html.append("<th style='text-align: center;'>Status</th>");
+        html.append("<th>Note 1</th>");
+        html.append("<th>Receipt Files</th>");
         html.append("</tr></thead>");
         html.append("<tbody>");
         
@@ -968,10 +1052,30 @@ public class PaymentService {
                 String statusStr = payment.getStatus() != null && !payment.getStatus().trim().isEmpty() ? escapeHtml(payment.getStatus()) : "-";
                 html.append("<td style='text-align: center;'>").append(statusStr).append("</td>");
                 
+                // Note 1
+                String note1 = payment.getNote1() != null && !payment.getNote1().trim().isEmpty() ? escapeHtml(payment.getNote1()) : "-";
+                html.append("<td>").append(note1).append("</td>");
+                
+                // Receipt Files (just file names, comma-separated)
+                String receiptFilesStr = "-";
+                if (payment.getReceiptFiles() != null && !payment.getReceiptFiles().isEmpty()) {
+                    List<String> fileNames = payment.getReceiptFiles().stream()
+                        .filter(rf -> rf != null && rf.getFileName() != null && !rf.getFileName().trim().isEmpty())
+                        .map(rf -> escapeHtml(rf.getFileName()))
+                        .collect(Collectors.toList());
+                    if (!fileNames.isEmpty()) {
+                        receiptFilesStr = String.join(", ", fileNames);
+                    }
+                } else if (payment.getFileName() != null && !payment.getFileName().trim().isEmpty()) {
+                    // Fallback to old single file if receiptFiles not available
+                    receiptFilesStr = escapeHtml(payment.getFileName());
+                }
+                html.append("<td>").append(receiptFilesStr).append("</td>");
+                
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='10' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='12' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");
