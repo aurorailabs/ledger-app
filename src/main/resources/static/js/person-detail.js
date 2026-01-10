@@ -1,7 +1,11 @@
+// Global variables for filtering
+let allPayments = []; // Store all payments for filtering
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     initializeSidebar();
     loadPaymentSummary();
+    initializeReceiptSearch();
 });
 
 // Load payment summary for the person
@@ -174,10 +178,13 @@ async function loadPaymentSummary() {
                 console.log('Sample payment data:', data.payments[0]);
                 console.log('Receipt files in payment:', data.payments[0].receiptFiles);
             }
-            renderPaymentsTable(data.payments);
+            // Store all payments for filtering
+            allPayments = data.payments;
+            renderPaymentsTable(allPayments);
         } else {
+            allPayments = [];
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px;">No payments found for this person.</td></tr>';
                 if (table) table.style.display = 'table';
             }
         }
@@ -237,6 +244,13 @@ function renderPaymentsTable(payments) {
         // Handle grams
         const grams = payment.grams;
         const gramsDisplay = (grams != null && grams > 0) ? formatGrams(grams) : 'N/A';
+        
+        // Gold Type - show CREDIT/DEBIT only for GOLD items
+        let goldPaymentType = '-';
+        if (itemType && itemType.toUpperCase() === 'GOLD') {
+            goldPaymentType = paymentType === 'CREDIT' ? 'CREDIT' : (paymentType === 'DEBIT' ? 'DEBIT' : '-');
+        }
+        
         // Item Image - Commented out
         // const itemImageName = payment.itemImageName || payment.item_image_name;
         // let itemImage = 'N/A';
@@ -300,6 +314,7 @@ function renderPaymentsTable(payments) {
                 <td style="text-align: right;">${creditAmount}</td>
                 <td style="text-align: center;">${itemType}</td>
                 <td style="text-align: right;">${gramsDisplay}</td>
+                <td style="text-align: center;">${goldPaymentType}</td>
                 <td style="text-align: center;">${status}</td>
                 <td>${note1}</td>
                 <td style="word-wrap: break-word; max-width: 300px;">${uploadedFile}</td>
@@ -400,5 +415,75 @@ async function downloadPaymentFile(paymentId, event) {
         console.error('Error downloading file:', error);
         showAlert('Error downloading file. Please try again.', 'error');
     }
+}
+
+// Initialize receipt search functionality
+function initializeReceiptSearch() {
+    const receiptSearchInput = document.getElementById('receiptSearch');
+    if (!receiptSearchInput) return;
+    
+    let searchTimeout = null;
+    
+    receiptSearchInput.addEventListener('input', function() {
+        const searchTerm = this.value.trim().toLowerCase();
+        
+        // Clear previous timeout
+        if (searchTimeout) {
+            clearTimeout(searchTimeout);
+        }
+        
+        // Debounce: wait 300ms before filtering
+        searchTimeout = setTimeout(() => {
+            filterPaymentsByReceipt(searchTerm);
+        }, 300);
+    });
+    
+    // Clear search on Escape key
+    receiptSearchInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            this.value = '';
+            filterPaymentsByReceipt('');
+        }
+    });
+}
+
+// Filter payments by receipt number or file name
+function filterPaymentsByReceipt(searchTerm) {
+    if (!searchTerm || searchTerm === '') {
+        // Show all payments if search is empty
+        renderPaymentsTable(allPayments);
+        return;
+    }
+    
+    const filteredPayments = allPayments.filter(payment => {
+        // Search in receipt number
+        const receiptNumber = payment.receiptNumber || '';
+        if (receiptNumber.toLowerCase().includes(searchTerm)) {
+            return true;
+        }
+        
+        // Search in receipt file names
+        if (payment.receiptFiles && Array.isArray(payment.receiptFiles)) {
+            const hasMatchingFile = payment.receiptFiles.some(rf => {
+                const fileName = (rf.fileName || rf.file_name || '').toLowerCase();
+                return fileName.includes(searchTerm);
+            });
+            if (hasMatchingFile) {
+                return true;
+            }
+        }
+        
+        // Also search in legacy fileName field
+        if (payment.fileName) {
+            const fileName = payment.fileName.toLowerCase();
+            if (fileName.includes(searchTerm)) {
+                return true;
+            }
+        }
+        
+        return false;
+    });
+    
+    renderPaymentsTable(filteredPayments);
 }
 

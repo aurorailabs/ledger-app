@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -121,9 +123,11 @@ public class PersonService {
     }
     
     public Page<PersonSummaryDTO> getPersonSummaries(Pageable pageable) {
-        Page<Person> persons = personRepository.findAllOrderedByName(pageable);
+        // Get all persons first (without pagination) to calculate balances and sort
+        List<Person> allPersons = personRepository.findAllNotDeleted();
         
-        return persons.map(person -> {
+        // Convert to summaries, calculate balances, and sort by amount descending
+        List<PersonSummaryDTO> allSummaries = allPersons.stream().map(person -> {
             List<Payment> payments = paymentRepository.findByPersonOrderByTransactionDateDesc(person);
             Payment lastPayment = payments.isEmpty() ? null : payments.get(0);
             
@@ -160,7 +164,21 @@ public class PersonService {
             summary.setGoldBalance(goldBalance);
             summary.setHasPayments(!payments.isEmpty());
             return summary;
-        });
+        })
+        .sorted(Comparator.comparing(
+            (PersonSummaryDTO summary) -> summary.getAmount() != null ? summary.getAmount() : BigDecimal.ZERO,
+            Comparator.reverseOrder()
+        ))
+        .collect(Collectors.toList());
+        
+        // Apply pagination to sorted results
+        int start = (int) pageable.getOffset();
+        int end = Math.min((start + pageable.getPageSize()), allSummaries.size());
+        List<PersonSummaryDTO> pageContent = start < allSummaries.size() 
+            ? allSummaries.subList(start, end) 
+            : List.of();
+        
+        return new PageImpl<>(pageContent, pageable, allSummaries.size());
     }
     
     public PersonDTO getPersonById(Long id) {
@@ -227,9 +245,14 @@ public class PersonService {
     }
     
     public Page<PersonSummaryDTO> filterPersonSummaries(String name, String city, String phone, Pageable pageable) {
-        Page<Person> persons = personRepository.findByFilters(name, city, phone, pageable);
+        // Get all matching persons first (without pagination) to calculate balances and sort
+        // Use a large page size to get all results, then we'll sort and paginate
+        Pageable largePageable = PageRequest.of(0, Integer.MAX_VALUE);
+        Page<Person> personsPage = personRepository.findByFilters(name, city, phone, largePageable);
+        List<Person> persons = personsPage.getContent();
         
-        return persons.map(person -> {
+        // Convert to summaries, calculate balances, and sort by amount descending
+        List<PersonSummaryDTO> allSummaries = persons.stream().map(person -> {
             List<Payment> payments = paymentRepository.findByPersonOrderByTransactionDateDesc(person);
             Payment lastPayment = payments.isEmpty() ? null : payments.get(0);
             
@@ -264,7 +287,21 @@ public class PersonService {
             summary.setGoldBalance(goldBalance);
             summary.setHasPayments(!payments.isEmpty());
             return summary;
-        });
+        })
+        .sorted(Comparator.comparing(
+            (PersonSummaryDTO summary) -> summary.getAmount() != null ? summary.getAmount() : BigDecimal.ZERO,
+            Comparator.reverseOrder()
+        ))
+        .collect(Collectors.toList());
+        
+        // Apply pagination to sorted results
+        int start = (int) pageable.getOffset();
+        int end = Math.min((start + pageable.getPageSize()), allSummaries.size());
+        List<PersonSummaryDTO> pageContent = start < allSummaries.size() 
+            ? allSummaries.subList(start, end) 
+            : List.of();
+        
+        return new PageImpl<>(pageContent, pageable, allSummaries.size());
     }
     
     public List<String> searchPersonNames(String searchTerm) {

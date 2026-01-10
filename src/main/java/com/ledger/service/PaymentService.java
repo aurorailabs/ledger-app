@@ -929,7 +929,7 @@ public class PaymentService {
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='12' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='13' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");
@@ -1000,6 +1000,7 @@ public class PaymentService {
         html.append("<th style='text-align: right;'>Debit Amount</th>");
         html.append("<th style='text-align: right;'>Credit Amount</th>");
         html.append("<th style='text-align: right;'>Gold (grams)</th>");
+        html.append("<th style='text-align: center;'>Gold Type</th>");
         html.append("<th style='text-align: center;'>Status</th>");
         html.append("<th>Note 1</th>");
         html.append("<th>Receipt Files</th>");
@@ -1048,6 +1049,14 @@ public class PaymentService {
                 }
                 html.append("<td style='text-align: right;'>").append(goldGrams).append("</td>");
                 
+                // Gold Type - show CREDIT/DEBIT only for GOLD items
+                String goldPaymentType = "-";
+                if (payment.getItemType() != null && payment.getItemType().equalsIgnoreCase("GOLD") && payment.getType() != null) {
+                    goldPaymentType = payment.getType() == PaymentType.CREDIT ? "CREDIT" : 
+                                     (payment.getType() == PaymentType.DEBIT ? "DEBIT" : "-");
+                }
+                html.append("<td style='text-align: center;'>").append(goldPaymentType).append("</td>");
+                
                 // Status
                 String statusStr = payment.getStatus() != null && !payment.getStatus().trim().isEmpty() ? escapeHtml(payment.getStatus()) : "-";
                 html.append("<td style='text-align: center;'>").append(statusStr).append("</td>");
@@ -1075,7 +1084,7 @@ public class PaymentService {
                 html.append("</tr>");
             }
         } else {
-            html.append("<tr><td colspan='12' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
+            html.append("<tr><td colspan='13' style='text-align: center; padding: 20px;'>No payments found for the selected date range.</td></tr>");
         }
         
         html.append("</tbody></table>");

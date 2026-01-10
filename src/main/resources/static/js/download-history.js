@@ -3,6 +3,8 @@ let currentPersonId = null;
 let currentFromDate = null;
 let currentToDate = null;
 let currentStatus = null;
+let currentReceiptFilter = null;
+let allPaymentsData = []; // Store all payments for filtering
 let historySearchTimeout = null; // Renamed to avoid conflict with app.js searchTimeout
 
 // Initialize on page load
@@ -160,6 +162,7 @@ async function getHistory(event) {
     const fromDate = document.getElementById('fromDate').value;
     const toDate = document.getElementById('toDate').value;
     const statusFilter = document.getElementById('statusFilter') ? document.getElementById('statusFilter').value : '';
+    const receiptFilter = document.getElementById('receiptFilter') ? document.getElementById('receiptFilter').value.trim() : '';
     
     // If person name is provided, validate that a person was selected
     if (personName && personName !== '') {
@@ -217,6 +220,8 @@ async function getHistory(event) {
     currentToDate = toDate;
     // Store status only if it's not empty (empty string means "All")
     currentStatus = statusFilter && statusFilter.trim() !== '' ? statusFilter.trim() : null;
+    // Store receipt filter
+    currentReceiptFilter = receiptFilter && receiptFilter.trim() !== '' ? receiptFilter.trim() : null;
     
     const loading = document.getElementById('loading');
     const table = document.getElementById('paymentsTable');
@@ -266,15 +271,29 @@ async function getHistory(event) {
         
         // Check if payments array exists and has items
         if (data && data.payments && Array.isArray(data.payments) && data.payments.length > 0) {
-            console.log('Rendering table with', data.payments.length, 'payments');
+            // Store all payments for filtering
+            allPaymentsData = data.payments;
+            
+            // Filter by receipt number if provided
+            let filteredPayments = allPaymentsData;
+            if (currentReceiptFilter) {
+                const receiptFilterUpper = currentReceiptFilter.toUpperCase();
+                filteredPayments = allPaymentsData.filter(payment => {
+                    const receiptNumber = payment.receiptNumber || '';
+                    return receiptNumber.toUpperCase().startsWith(receiptFilterUpper);
+                });
+                console.log(`Filtered ${allPaymentsData.length} payments to ${filteredPayments.length} payments matching receipt filter: ${currentReceiptFilter}`);
+            }
+            
+            console.log('Rendering table with', filteredPayments.length, 'payments');
             if (table) table.style.display = 'table';
             if (summaryCards) summaryCards.style.display = 'flex';
             
-            // Update summary cards
-            updateSummaryCards(data);
+            // Update summary cards based on the SAME filtered list shown in the table
+            updateSummaryCardsFromPayments(filteredPayments);
             
-            // Render payments table
-            renderPaymentsTable(data.payments);
+            // Render payments table with filtered payments
+            renderPaymentsTable(filteredPayments);
         } else {
             console.warn('No payments found or payments array is empty/invalid');
             console.log('Data structure:', {
@@ -290,14 +309,12 @@ async function getHistory(event) {
                 const message = data && data.personName 
                     ? `No payments found for ${data.personName} in the selected date range (${fromDate} to ${toDate}). Please try expanding the date range.`
                     : 'No payments found for the selected date range. Please try expanding the date range.';
-                tableBody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 40px;">${message}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="13" style="text-align: center; padding: 40px;">${message}</td></tr>`;
                 if (table) table.style.display = 'table';
             }
             // Still show summary cards even if no payments
             if (summaryCards) summaryCards.style.display = 'flex';
-            if (data) {
-                updateSummaryCards(data);
-            }
+            updateSummaryCardsFromPayments([]);
         }
     } catch (error) {
         console.error('Error loading payment history:', error);
@@ -352,6 +369,50 @@ function updateSummaryCards(data) {
     // }
 }
 
+// Update summary cards based on payments currently displayed (after filters)
+function updateSummaryCardsFromPayments(payments) {
+    const safePayments = Array.isArray(payments) ? payments : [];
+
+    // Net balance for the displayed rows: sum(CREDIT amount) - sum(DEBIT amount)
+    let netBalance = 0;
+
+    // Gold balance for the displayed rows: sum(CREDIT grams) - sum(DEBIT grams) for GOLD rows
+    let goldBalance = 0;
+    let goldCount = 0;
+
+    safePayments.forEach(p => {
+        const typeRaw = p.type || p.payment_type || '';
+        const paymentType = String(typeRaw).toUpperCase();
+
+        const amountNum = p.amount != null && p.amount !== '' ? parseFloat(p.amount) : 0;
+        if (!isNaN(amountNum) && (paymentType === 'CREDIT' || paymentType === 'DEBIT')) {
+            netBalance += paymentType === 'CREDIT' ? amountNum : -amountNum;
+        }
+
+        const itemTypeRaw = p.itemType || p.item_type || '';
+        const itemType = String(itemTypeRaw).toUpperCase();
+        if (itemType === 'GOLD') {
+            const gramsNum = p.grams != null && p.grams !== '' ? parseFloat(p.grams) : 0;
+            if (!isNaN(gramsNum) && gramsNum !== 0 && (paymentType === 'CREDIT' || paymentType === 'DEBIT')) {
+                goldBalance += paymentType === 'CREDIT' ? gramsNum : -gramsNum;
+                goldCount += 1;
+            } else if ((paymentType === 'CREDIT' || paymentType === 'DEBIT') && !isNaN(gramsNum)) {
+                // Count GOLD transactions even if grams is 0, to match "transactions" wording
+                goldCount += 1;
+            }
+        }
+    });
+
+    const balanceEl = document.getElementById('balance');
+    if (balanceEl) balanceEl.textContent = formatCurrency(netBalance);
+
+    const goldBalanceEl = document.getElementById('goldBalance');
+    if (goldBalanceEl) goldBalanceEl.textContent = formatGramsValue(goldBalance);
+
+    const goldCountEl = document.getElementById('goldCount');
+    if (goldCountEl) goldCountEl.textContent = `${goldCount} transaction${goldCount !== 1 ? 's' : ''}`;
+}
+
 // Render payments table
 function renderPaymentsTable(payments) {
     const tableBody = document.getElementById('paymentsTableBody');
@@ -362,7 +423,7 @@ function renderPaymentsTable(payments) {
     
     if (!payments || !Array.isArray(payments)) {
         console.error('Invalid payments data:', payments);
-        tableBody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px;">Invalid payment data received.</td></tr>';
         return;
     }
     
@@ -373,7 +434,7 @@ function renderPaymentsTable(payments) {
     }
     
     if (payments.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="13" style="text-align: center; padding: 40px;">No payments found for the selected date range.</td></tr>';
         return;
     }
     
@@ -456,6 +517,12 @@ function renderPaymentsTable(payments) {
                     goldGrams = formatGramsValue(numGrams);
                 }
             }
+            
+            // Gold Type - show CREDIT/DEBIT only for GOLD items
+            let goldPaymentType = '-';
+            if (itemType && itemType.toUpperCase() === 'GOLD') {
+                goldPaymentType = paymentType === 'CREDIT' ? 'CREDIT' : (paymentType === 'DEBIT' ? 'DEBIT' : '-');
+            }
         
         return `
             <tr>
@@ -468,6 +535,7 @@ function renderPaymentsTable(payments) {
                     <td style="text-align: right;">${debitAmount}</td>
                     <td style="text-align: right;">${creditAmount}</td>
                     <td style="text-align: right;">${goldGrams}</td>
+                    <td style="text-align: center;">${goldPaymentType}</td>
                     <td style="text-align: center;">${status}</td>
                     <td>${note1}</td>
                     <td style="word-wrap: break-word; max-width: 300px;">${receiptFiles}</td>
@@ -477,7 +545,7 @@ function renderPaymentsTable(payments) {
             console.error('Error rendering payment at index', index, ':', error, payment);
             return `
                 <tr>
-                    <td colspan="12" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
+                    <td colspan="13" style="text-align: center; color: red;">Error rendering payment: ${error.message}</td>
             </tr>
         `;
         }
@@ -659,6 +727,8 @@ function clearForm() {
     currentFromDate = null;
     currentToDate = null;
     currentStatus = null;
+    currentReceiptFilter = null;
+    allPaymentsData = [];
     
     // Reset dates to defaults
     const today = new Date();

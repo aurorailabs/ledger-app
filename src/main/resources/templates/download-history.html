@@ -82,6 +82,19 @@
                         </select>
                     </div>
 
+                    <div class="form-group">
+                        <label for="receiptFilter">Receipt #</label>
+                        <input type="text" 
+                               id="receiptFilter" 
+                               name="receiptFilter" 
+                               placeholder="e.g., R (filters receipts starting with R)"
+                               autocomplete="off"
+                               style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            Enter receipt number to filter (e.g., "R" for receipts starting with R)
+                        </small>
+                    </div>
+
                     <div class="form-actions">
                         <button type="submit" class="btn-submit">Get</button>
                         <button type="button" class="btn-cancel" onclick="clearForm()">Clear</button>
@@ -140,6 +153,7 @@
                                 <th style="text-align: right;">Debit Amount</th>
                                 <th style="text-align: right;">Credit Amount</th>
                                 <th style="text-align: right;">Gold (grams)</th>
+                                <th style="text-align: center;">Gold Type</th>
                                 <th style="text-align: center;">Status</th>
                                 <th>Note 1</th>
                                 <th>Receipt Files</th>
@@ -185,6 +199,15 @@
             }
         };
     </script>
+
+    <!-- Footer -->
+    <footer style="position: fixed; bottom: 0; right: 0; padding: 15px 25px; color: #667eea; font-size: 13px; font-weight: 500; background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%); border-top-left-radius: 15px; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05); z-index: 100;">
+        <span style="display: inline-flex; align-items: center; gap: 8px;">
+            <span style="font-size: 16px;">✨</span>
+            <span style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 600;">Powered by Aurora iLabs</span>
+            <span style="font-size: 16px;">🚀</span>
+        </span>
+    </footer>
 </body>
 </html>
 
